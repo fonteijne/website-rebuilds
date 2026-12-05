@@ -1,0 +1,184 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-paper: #f4efe6;
+  --color-paper-2: #ebe4d7;
+  --color-card: #fbf8f2;
+  --color-ink: #17140f;
+  --color-ink-2: #4a443b;
+  --color-ink-3: #6b6458;
+  --color-line: #d8cfbf;
+  --color-xp: #ff5b1f;
+  --color-xp-ink: #b03a0c;
+  --color-xp-soft: #ffe2d4;
+
+  --color-ok: #1d6b45;
+  --color-ok-soft: #d8eddf;
+  --color-prop: #7d5200;
+  --color-prop-soft: #f8e7c2;
+  --color-idea: #5137a8;
+  --color-idea-soft: #e6dff9;
+  --color-later: #1f4fbf;
+  --color-later-soft: #dde6fa;
+
+  --color-night: #17140f;
+  --color-night-2: #241f18;
+  --color-night-line: #3a332a;
+  --color-night-text: #efe8db;
+  --color-night-mute: #b9b0a1;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-xp);
+    color: var(--color-ink);
+  }
+  /* Keyboard focus never ends up under the sticky header (WCAG 2.4.11). Our own smooth
+     scrolling passes numeric targets, so Lenis does not add this padding a second time. */
+  html {
+    scroll-padding-top: 5rem;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-xp-ink);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  .on-night :focus-visible {
+    outline-color: var(--color-xp);
+  }
+  /* Brighter status dots on dark backgrounds. */
+  .on-night [data-dot='besloten'] {
+    background-color: #5cc48f;
+  }
+  .on-night [data-dot='voorstel'] {
+    background-color: #f0b440;
+  }
+  .on-night [data-dot='idee'] {
+    background-color: #a493f5;
+  }
+  .on-night [data-dot='later'] {
+    background-color: #7fa3f5;
+  }
+  dialog::backdrop {
+    background: rgb(23 20 15 / 0.55);
+  }
+}
+
+@layer components {
+  .wrap {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 48rem) {
+    .wrap {
+      padding-inline: 2rem;
+    }
+  }
+
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Pixel-ish progress track used for XP bars. */
+  .xp-track {
+    position: relative;
+    height: 0.75rem;
+    border-radius: 999px;
+    background: var(--color-paper-2);
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .xp-fill {
+    position: absolute;
+    inset: 0;
+    transform-origin: left center;
+    border-radius: inherit;
+    background: repeating-linear-gradient(
+      90deg,
+      var(--color-xp) 0 10px,
+      #ff7a45 10px 12px
+    );
+  }
+
+  .card {
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 1.25rem;
+  }
+
+  .ref-link {
+    font-variant-numeric: tabular-nums;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  }
+  .ref-link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Highlight a log entry when you jump to it from a reference. */
+  .flash {
+    animation: flash 1.6s var(--ease-out-quint);
+  }
+  @keyframes flash {
+    0%,
+    30% {
+      box-shadow: 0 0 0 4px var(--color-xp);
+    }
+    100% {
+      box-shadow: 0 0 0 0 transparent;
+    }
+  }
+
+  details > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
