@@ -37,7 +37,7 @@ export default function Prototype() {
   return (
     <section aria-labelledby="prototype" className="py-20 md:py-28">
       <div className="wrap grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <div>
+        <div className="lg:sticky lg:top-24 lg:self-start">
           <SectionHead
             id="prototype"
             eyebrow="Klikbare schets"
@@ -62,7 +62,7 @@ export default function Prototype() {
 
         <div ref={host}>
           <div className="mx-auto max-w-[26rem] rounded-[2.25rem] bg-ink p-2.5 shadow-[0_40px_80px_-40px_rgb(23_20_15/0.6)]">
-            <div className="overflow-hidden rounded-[1.75rem] bg-card">
+            <div className="overflow-clip rounded-[1.75rem] bg-card">
               <div className="flex justify-center bg-card pt-2" aria-hidden="true">
                 <span className="h-1.5 w-16 rounded-full bg-paper-2" />
               </div>

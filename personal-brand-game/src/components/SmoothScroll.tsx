@@ -42,7 +42,7 @@ export function scrollToEl(el: HTMLElement, offset = -80) {
       duration: 1.1,
       // If content above changed height during the scroll, correct once at the end.
       onComplete: () => {
-        if (Math.abs(el.getBoundingClientRect().top + offset) > 48) l.scrollTo(target(), { duration: 0.5 });
+        if (Math.abs(el.getBoundingClientRect().top + offset) > 8) l.scrollTo(target(), { duration: 0.5 });
       },
     });
   } else {

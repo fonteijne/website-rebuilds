@@ -67,7 +67,8 @@ tests/content.test.ts  nummering, verwijzingen, en geen verzonnen scores
 
 - Alle animaties gebruiken `useGSAP` met een `scope` en `gsap.matchMedia()`. Bij `prefers-reduced-motion: reduce` start Lenis niet en blijft alles statisch en volledig leesbaar.
 - We animeren alleen `transform` en `opacity`; de reveal-animatie gebruikt `opacity`, dus inhoud blijft focusbaar.
-- Dialogen zijn native `<dialog>`-elementen (focus blijft binnen, Esc sluit). Lenis pauzeert zolang een dialoog open is.
+- Dialogen (`src/components/ui/Modal.tsx`) zijn een `<dialog>` met `show()` in een portal, met eigen backdrop, focus-trap, Esc, `aria-modal="true"` en focus terug naar de opener. Geen `showModal()`: die maakt de rest van de pagina inert en herberekent daarvoor de stijl van het hele document (140–260 ms per open op een 4x vertraagde CPU), wat de INP-norm alleen al overschrijdt. Lenis pauzeert zolang een dialoog open is.
+- Het mobiele menu is een disclosure (knop met `aria-expanded`, Esc en klik buiten sluiten), geen modal.
 
 ## Performance
 
@@ -78,8 +79,13 @@ De pagina is lang (51 logboek-items, ruim 80 open vragen). Om de main thread vri
 - De inhoud van een logboek-item rendert pas als je het openklapt.
 - De kop in de hero is in de markup in woorden gesplitst (geen SplitText-meting); de grootste alinea (LCP) heeft geen fade-in.
 - De twee Latin-fontbestanden worden voorgeladen (`vite.config.ts`).
+- React en GSAP/Lenis staan in eigen chunks (`vite.config.ts`), zodat een inhoudswijziging alleen de kleine app-chunk ververst.
+- Reveals: blokken die bij een sprong (anker, deep link) al voorbij zijn, verschijnen meteen; na layoutwijzigingen (filters, prototype) ververst één ResizeObserver de ScrollTrigger-posities.
+- Logboek-items gebruiken `content-visibility: auto`.
 
-Gemeten met Lighthouse 13 (mobiel, gesimuleerde throttling) op `npm run preview`: Performance 97–99, TBT 130–160 ms, LCP 0,8–1,7 s, CLS 0, Accessibility 100, Best Practices 100.
+Gemeten met Lighthouse 13 (mobiel, gesimuleerde throttling) op `npm run preview`: Performance 98–100, TBT 80–170 ms, LCP 0,8–1,3 s, CLS 0, Accessibility 100, Best Practices 100. SEO scoort bewust laag door `noindex`.
+
+INP-achtige event-duur met Playwright op 4x CPU-throttling (390 px breed): menu 32–72 ms, logboek alles uit-/inklappen 32–64 ms, beantwoorde vragen tonen 64 ms, prototype-dialoog openen 120–136 ms en sluiten 64–80 ms.
 
 ## Vercel
 

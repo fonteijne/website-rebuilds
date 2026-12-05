@@ -35,7 +35,7 @@ export default function Hero() {
           repeat: -1,
           stagger: 0.4,
           paused: true,
-          scrollTrigger: { trigger: scope.current, start: 'top top', end: 'bottom top', toggleActions: 'play pause resume pause' },
+          scrollTrigger: { trigger: scope.current, start: 'top bottom', end: 'bottom top', toggleActions: 'play pause resume pause' },
         });
 
         return () => idle.kill();
@@ -54,8 +54,9 @@ export default function Hero() {
         <div>
           <p data-hero-fade className="eyebrow flex flex-wrap items-center gap-2 text-ink-2">
             <span className="text-xp-ink">{site.eyebrow}</span>
-            <span aria-hidden="true">·</span>
-            <span>Status: verkenning</span>
+            <span className="whitespace-nowrap">
+              <span aria-hidden="true">· </span>Status: verkenning
+            </span>
           </p>
           <h1 id="hero-title" className="mt-4 text-[2.75rem] leading-[0.98] font-extrabold sm:text-6xl lg:text-[5.25rem]">
             {heroTitle.split(' ').map((w, i) => (
@@ -134,11 +135,11 @@ export default function Hero() {
             </div>
           </div>
 
-          <div data-hud className="relative z-20 -mt-3 ml-8 sm:ml-14">
+          <div data-hud className="relative z-20 -mt-3 ml-4 sm:ml-14">
             <div data-hud-float className="card rotate-[1.5deg] bg-ink p-5 text-night-text">
-              <div className="flex items-baseline justify-between">
-                <span className="font-display text-sm font-semibold">Actie-XP deze maand</span>
-                <span className="text-[0.75rem] text-night-mute">licht · gemiddeld · zwaar</span>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                <span className="font-display text-sm font-semibold whitespace-nowrap">Actie-XP deze maand</span>
+                <span className="text-[0.75rem] whitespace-nowrap text-night-mute">licht · gemiddeld · zwaar</span>
               </div>
               <div className="xp-track mt-3 bg-night-2 shadow-none">
                 <div data-hud-fill className="xp-fill" style={{ transform: 'scaleX(0.64)' }} />
@@ -150,7 +151,7 @@ export default function Hero() {
             </div>
           </div>
 
-          <div data-hud className="relative z-30 -mt-2 mr-2 sm:-mr-4">
+          <div data-hud className="relative z-30 -mt-2 mr-2 sm:-mr-4 lg:mr-0">
             <div data-hud-float className="card flex items-center gap-3 p-4 shadow-[0_18px_40px_-24px_rgb(23_20_15/0.45)]">
               <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-later-soft font-display font-bold text-later">
                 B

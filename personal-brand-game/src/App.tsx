@@ -12,7 +12,7 @@ import Mvp from './components/sections/Mvp';
 import Register from './components/sections/Register';
 import OpenQuestions from './components/sections/OpenQuestions';
 import { gsap, MQ, ScrollTrigger, useDeferredGSAP } from './lib/gsap';
-import { onAnchorClick } from './lib/anchors';
+import { goToHash, onAnchorClick } from './lib/anchors';
 import { markFullyMounted, onMountAllRequest } from './lib/mount';
 import { site } from './content/concept';
 
@@ -31,6 +31,13 @@ export default function App() {
   const revealSeen = useRef(new WeakSet<Element>());
 
   useEffect(() => onMountAllRequest(() => setStage(LAST_STAGE)), []);
+
+  // Deep link to a section (#score): the target only exists once React has rendered, so scroll there ourselves.
+  // Log entries (#log-12) are handled by the log itself, which also opens the entry.
+  useEffect(() => {
+    const { hash } = window.location;
+    if (hash.length > 1 && !/^#log-\d+$/.test(hash)) goToHash(hash, false);
+  }, []);
 
   useEffect(() => {
     if (complete) {
@@ -64,12 +71,42 @@ export default function App() {
         ScrollTrigger.batch(els, {
           start: 'top 90%',
           once: true,
-          onEnter: (batch) => gsap.to(batch, { opacity: 1, y: 0, duration: 0.8, stagger: 0.08, overwrite: true }),
+          onEnter: (batch) => {
+            // A jump (anchor, deep link) can enter dozens of blocks at once: the ones already scrolled past
+            // are shown straight away, and the stagger for the rest stays short.
+            const passed = batch.filter((el) => el.getBoundingClientRect().bottom <= 0);
+            const shown = batch.filter((el) => !passed.includes(el));
+            if (passed.length) gsap.set(passed, { opacity: 1, y: 0, overwrite: true });
+            if (shown.length)
+              gsap.to(shown, { opacity: 1, y: 0, duration: 0.8, stagger: Math.min(0.08, 0.4 / shown.length), overwrite: true });
+          },
         });
       });
     },
     { scope: main, dependencies: [stage] },
   );
+
+  // Layout below the fold keeps changing after load (log filters, opened entries, the prototype).
+  // Re-measure ScrollTrigger positions once it settles, so no reveal waits at a stale position.
+  useEffect(() => {
+    const el = main.current;
+    if (!complete || !el) return;
+    let t = 0;
+    let first = true;
+    const ro = new ResizeObserver(() => {
+      if (first) {
+        first = false; // the initial observation
+        return;
+      }
+      clearTimeout(t);
+      t = window.setTimeout(() => ScrollTrigger.refresh(), 250);
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      clearTimeout(t);
+    };
+  }, [complete]);
 
   useEffect(() => {
     document.addEventListener('click', onAnchorClick);
@@ -97,7 +134,7 @@ export default function App() {
           <div className="wrap flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div className="max-w-xl">
               <p className="flex items-center gap-2.5 font-display text-lg font-bold text-night-text">
-                <Logo className="size-7" /> {site.title}
+                <Logo className="size-7 rounded-[25%] ring-1 ring-night-line" /> {site.title}
               </p>
               <p className="mt-3 text-[0.9375rem]">
                 Conceptdocument. Bijgewerkt tot en met de brainstormsessie van {site.sessie}; de sessie is gepauzeerd. Status:{' '}

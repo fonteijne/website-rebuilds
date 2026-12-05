@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { gsap, MQ, useDeferredGSAP } from '../../lib/gsap';
+import { gsap, MQ, ScrollTrigger, useDeferredGSAP } from '../../lib/gsap';
 import { loop } from '../../content/concept';
 import SectionHead from '../ui/SectionHead';
 import StatusChip from '../ui/StatusChip';
@@ -18,14 +18,13 @@ export default function GameLoop() {
           ease: 'none',
           scrollTrigger: { trigger: '[data-steps]', start: 'top 70%', end: 'bottom 70%', scrub: 0.4 },
         });
-        gsap.utils.toArray<HTMLElement>('[data-node]').forEach((node) => {
-          gsap.from(node, {
-            scale: 0.4,
-            autoAlpha: 0.25,
-            duration: 0.5,
-            ease: 'back.out(2.2)',
-            scrollTrigger: { trigger: node, start: 'top 70%', toggleActions: 'play none none reverse' },
-          });
+        // gsap-skills: ScrollTrigger.batch for a list of identical items.
+        const nodes = gsap.utils.toArray<HTMLElement>('[data-node]');
+        gsap.set(nodes, { scale: 0.4, autoAlpha: 0.25 });
+        ScrollTrigger.batch(nodes, {
+          start: 'top 70%',
+          onEnter: (b) => gsap.to(b, { scale: 1, autoAlpha: 1, duration: 0.5, ease: 'back.out(2.2)', overwrite: true }),
+          onLeaveBack: (b) => gsap.to(b, { scale: 0.4, autoAlpha: 0.25, duration: 0.3, overwrite: true }),
         });
       });
     },

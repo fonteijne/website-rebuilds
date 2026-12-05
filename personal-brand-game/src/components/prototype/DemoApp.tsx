@@ -269,37 +269,53 @@ export default function DemoApp({ inView = true }: { inView?: boolean }) {
           )}
         </ul>
 
-        {/* Buddy event with a concrete follow-up action */}
-        {buddy !== 'hidden' && (
-          <div className="flex items-start gap-3 rounded-2xl border border-later/30 bg-later-soft p-3.5" role="status">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-later font-display font-bold text-white">B</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[0.875rem] leading-snug">
+        {/* Buddy event with a concrete follow-up action. The box is always there at its final size,
+            so Benno's message never pushes the rest of the page down (CLS). */}
+        <div
+          role="status"
+          className={`flex items-start gap-3 rounded-2xl border p-3.5 transition-colors ${
+            buddy === 'hidden' ? 'border-dashed border-line' : 'border-later/30 bg-later-soft'
+          }`}
+        >
+          <span
+            className={`grid size-9 shrink-0 place-items-center rounded-full font-display font-bold transition-colors ${
+              buddy === 'hidden' ? 'bg-paper-2 text-ink-3' : 'bg-later text-white'
+            }`}
+          >
+            B
+          </span>
+          <div className="min-w-0 flex-1">
+            {/* Placeholder and message share one grid cell, so the box is as tall as the message at every width. */}
+            <p className="grid text-[0.875rem] leading-snug">
+              <span className={`[grid-area:1/1] text-ink-3 ${buddy === 'hidden' ? '' : 'invisible'}`}>Nog geen melding van je buddy.</span>
+              <span className={`[grid-area:1/1] ${buddy === 'hidden' ? 'invisible' : ''}`}>
                 <b>Buddy-actie.</b> {demoCopy.buddyEvent}
+              </span>
+            </p>
+            {buddy === 'shown' ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  const el = e.currentTarget;
+                  setBuddy('done');
+                  setXp((v) => v + effortXp[buddyMission.effort]);
+                  burst(`+${effortXp[buddyMission.effort]} XP`, el);
+                  say('Je deelde Benno’s post.');
+                  focusIn('[data-buddy-done]');
+                }}
+                className="mt-1 inline-flex h-8 items-center rounded-full bg-ink px-3.5 text-[0.8125rem] font-semibold text-paper"
+              >
+                {buddyMission.title} · {effortXp[buddyMission.effort]} XP
+              </button>
+            ) : buddy === 'done' ? (
+              <p data-buddy-done tabIndex={-1} className="mt-1 flex h-8 items-center text-[0.8125rem] font-semibold text-ok">
+                ✓ Gedeeld
               </p>
-              {buddy === 'shown' ? (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    const el = e.currentTarget;
-                    setBuddy('done');
-                    setXp((v) => v + effortXp[buddyMission.effort]);
-                    burst(`+${effortXp[buddyMission.effort]} XP`, el);
-                    say('Je deelde Benno’s post.');
-                    focusIn('[data-buddy-done]');
-                  }}
-                  className="mt-2 rounded-full bg-ink px-3.5 py-1.5 text-[0.8125rem] font-semibold text-paper"
-                >
-                  {buddyMission.title} · {effortXp[buddyMission.effort]} XP
-                </button>
-              ) : (
-                <p data-buddy-done tabIndex={-1} className="mt-1.5 text-[0.8125rem] font-semibold text-ok">
-                  ✓ Gedeeld
-                </p>
-              )}
-            </div>
+            ) : (
+              <div aria-hidden="true" className="mt-1 h-8" />
+            )}
           </div>
-        )}
+        </div>
 
         {/* Optional chance alert */}
         <div className="rounded-2xl border border-dashed border-ink-3 p-3.5">
@@ -383,7 +399,7 @@ export default function DemoApp({ inView = true }: { inView?: boolean }) {
         {toast}
       </p>
       {toast && (
-        <p aria-hidden="true" className="mx-4 mb-4 rounded-xl bg-ink px-3 py-2 text-[0.8125rem] text-paper">
+        <p aria-hidden="true" className="sticky bottom-4 z-20 mx-4 mb-4 rounded-xl bg-ink px-3 py-2 text-[0.8125rem] text-paper shadow-lg">
           {toast}
         </p>
       )}
@@ -564,7 +580,7 @@ function CompleteDialog({
                 aria-invalid={!!error}
                 aria-describedby={`${errId}-hint${error ? ` ${errId}` : ''}`}
                 placeholder="https://"
-                className="mt-2 w-full rounded-xl border border-ink/40 bg-paper px-3.5 py-3 text-base placeholder:text-ink-3 focus:border-ink"
+                className="mt-2 w-full rounded-xl border border-ink/55 bg-paper px-3.5 py-3 text-base placeholder:text-ink-3 focus:border-ink"
               />
               <p id={`${errId}-hint`} className="mt-2 text-[0.8125rem] text-ink-3">
                 In de MVP wordt de link niet inhoudelijk of extern gecontroleerd. Deze schets vraagt een geldige URL; het platform mag dat
@@ -587,11 +603,11 @@ function CompleteDialog({
                 autoFocus
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                className="mt-2 w-full rounded-xl border border-ink/40 bg-paper px-3.5 py-3 text-base placeholder:text-ink-3 focus:border-ink"
+                className="mt-2 w-full rounded-xl border border-ink/55 bg-paper px-3.5 py-3 text-base placeholder:text-ink-3 focus:border-ink"
               />
             </div>
           )}
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <div className="mt-6 flex flex-col-reverse gap-2 min-[25rem]:flex-row min-[25rem]:justify-end">
             <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 font-semibold text-ink-2 hover:bg-paper-2">
               Annuleren
             </button>
@@ -650,7 +666,7 @@ function PostponeDialog({
             </div>
           </fieldset>
           <p className="mt-4 text-[0.8125rem] text-ink-3">Er draait hier geen AI: je reden wordt opgeslagen voor latere analyse.</p>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <div className="mt-6 flex flex-col-reverse gap-2 min-[25rem]:flex-row min-[25rem]:justify-end">
             <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 font-semibold text-ink-2 hover:bg-paper-2">
               Annuleren
             </button>
@@ -729,7 +745,7 @@ function ReplaceDialog({
           <p className="mt-4 text-[0.8125rem] text-ink-3">
             De inhoud van een missie kun je niet zelf bewerken. Vervangen levert zelf geen XP op.
           </p>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <div className="mt-6 flex flex-col-reverse gap-2 min-[25rem]:flex-row min-[25rem]:justify-end">
             <button type="button" onClick={onClose} className="rounded-full px-4 py-2.5 font-semibold text-ink-2 hover:bg-paper-2">
               Annuleren
             </button>

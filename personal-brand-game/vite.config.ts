@@ -27,4 +27,17 @@ function preloadFonts(patterns: RegExp[]): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), preloadFonts([/inter-latin-wght-normal-.*\.woff2$/, /bricolage-grotesque-latin-wght-normal-.*\.woff2$/])],
+  build: {
+    rolldownOptions: {
+      output: {
+        // Framework code in its own long-lived chunks: a content change then only invalidates the small app chunk.
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'motion', test: /node_modules[\\/](gsap|@gsap|lenis)[\\/].*\.m?js$/ },
+          ],
+        },
+      },
+    },
+  },
 });

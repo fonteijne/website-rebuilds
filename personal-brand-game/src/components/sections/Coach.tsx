@@ -23,7 +23,7 @@ export default function Coach() {
             <article
               key={c.title}
               data-reveal
-              className={`flex flex-col rounded-[1.25rem] border border-night-line bg-night-2 p-5 md:p-6 ${i === 0 || i === coach.length - 1 ? 'xl:col-span-2' : ''}`}
+              className={`flex flex-col rounded-[1.25rem] border border-night-line bg-night-2 p-5 md:p-6 ${i === 0 ? 'xl:col-span-2' : ''} ${i === coach.length - 1 ? 'md:col-span-2' : ''}`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-display text-sm font-semibold text-xp tabular-nums">{String(i + 1).padStart(2, '0')}</span>
@@ -39,8 +39,9 @@ export default function Coach() {
                       <span>
                         <span className="sr-only">{statusMeta[b.status].label}: </span>
                         {b.text}
+                        {b.status !== c.status && ' '}
                         {b.status !== c.status && (
-                          <span className="ml-1.5 text-[0.75rem] text-night-mute" aria-hidden="true">
+                          <span className="text-[0.75rem] whitespace-nowrap text-night-mute" aria-hidden="true">
                             ({inlineLabel[b.status]})
                           </span>
                         )}

@@ -85,9 +85,6 @@
   .on-night [data-dot='later'] {
     background-color: #7fa3f5;
   }
-  dialog::backdrop {
-    background: rgb(23 20 15 / 0.55);
-  }
 }
 
 @layer components {
@@ -150,16 +147,24 @@
   }
 
   /* Highlight a log entry when you jump to it from a reference. */
-  .flash {
+  /* Jump highlight: the ring is drawn once on a pseudo-element; only its opacity animates. */
+  .flash::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 4px var(--color-xp);
+    pointer-events: none;
+    opacity: 0;
     animation: flash 1.6s var(--ease-out-quint);
   }
   @keyframes flash {
     0%,
     30% {
-      box-shadow: 0 0 0 4px var(--color-xp);
+      opacity: 1;
     }
     100% {
-      box-shadow: 0 0 0 0 transparent;
+      opacity: 0;
     }
   }
 

@@ -45,11 +45,11 @@ export default function Scores() {
           intro="Beginnende personal brands hebben weinig tractie. Lage performance mag er niet toe leiden dat iemand lang zonder beloning blijft en afhaakt. Daarom tellen inspanning en effect apart."
         />
 
-        <div data-meters className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div data-meters className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {meters.map((m, i) => (
             <article key={m.name} data-reveal className="card flex flex-col p-5">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xl font-bold">{m.name}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <h3 className="min-w-0 text-xl font-bold">{m.name}</h3>
                 <StatusChip status={m.status} label={m.status === 'idee' ? 'Hypothese' : undefined} />
               </div>
               <div className="xp-track mt-4" aria-hidden="true">
@@ -75,7 +75,7 @@ export default function Scores() {
               <ul className="mt-5 grid gap-2.5">
                 {leaderboard.rules.map((r) => (
                   <li key={r.text} className="flex items-start gap-3">
-                    <StatusChip status={r.status} className="mt-0.5 w-[5.75rem] justify-center" />
+                    <StatusChip status={r.status} className="mt-0.5 w-[5.75rem] shrink-0 justify-center" />
                     <span>{r.text}</span>
                   </li>
                 ))}

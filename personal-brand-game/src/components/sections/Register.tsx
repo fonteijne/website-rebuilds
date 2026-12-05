@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { startTransition, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { log } from '../../content/log';
 import { statusMeta, themeMeta, themeOrder } from '../../content/meta';
 import type { ItemStatus, LogEntry, Theme } from '../../content/types';
@@ -86,7 +86,7 @@ export default function Register() {
       // Keep the entry clear of the sticky header (and the sticky filter bar on wider screens).
       const bar = document.querySelector<HTMLElement>('[data-filterbar]');
       const barH = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight + 12 : 0;
-      scrollToEl(el, -(80 + barH));
+      scrollToEl(el, -(barH ? 64 + barH : 80));
       el.classList.remove('flash');
       void el.offsetWidth;
       el.classList.add('flash');
@@ -116,7 +116,7 @@ export default function Register() {
           intro="Elk item uit de brainstorm, met per uitspraak of het besloten is, een voorstel, een idee of iets voor na de MVP. Open vragen staan erbij, en waar een later item ze beantwoordt, zie je dat ook."
         />
 
-        <div data-filterbar className="card z-20 grid gap-3 p-3 md:sticky md:top-20 md:p-4">
+        <div data-filterbar className="card z-20 grid gap-3 p-3 md:sticky md:top-16 md:p-4">
           <div role="group" aria-label="Filter op status" className="-mx-1 flex flex-wrap gap-1.5">
             {filters.map((f) => (
               <button
@@ -147,8 +147,8 @@ export default function Register() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Zoek, bijv. ‘streak’, ‘URL’ of ‘Benno’"
-                className="h-11 w-full rounded-xl border border-ink/40 bg-paper pr-3 pl-9 text-base placeholder:text-ink-3 focus:border-ink"
+                placeholder="Zoek, bijv. ‘URL’ of ‘Benno’"
+                className="h-11 w-full rounded-xl border border-ink/55 bg-paper pr-3 pl-9 text-base placeholder:text-ink-3 focus:border-ink"
               />
             </label>
             <label className="flex items-center gap-2">
@@ -156,7 +156,7 @@ export default function Register() {
               <select
                 value={theme}
                 onChange={(e) => setTheme(e.target.value as Theme | 'alle')}
-                className="h-11 w-full rounded-xl border border-ink/40 bg-paper px-3 text-[0.9375rem] font-medium focus:border-ink sm:w-auto"
+                className="h-11 w-full rounded-xl border border-ink/55 bg-paper px-3 text-[0.9375rem] font-medium focus:border-ink sm:w-auto"
               >
                 <option value="alle">Alle thema’s</option>
                 {themeOrder.map((t) => (
@@ -168,7 +168,7 @@ export default function Register() {
             </label>
             <button
               type="button"
-              onClick={() => setOpenSet(allOpen ? new Set() : new Set(results.map((e) => e.n)))}
+              onClick={() => startTransition(() => setOpenSet(allOpen ? new Set() : new Set(results.map((e) => e.n))))}
               className="h-11 rounded-xl border border-line bg-paper px-4 text-[0.9375rem] font-semibold hover:border-ink/40"
             >
               {allOpen ? 'Alles inklappen' : 'Alles uitklappen'}
@@ -216,12 +216,15 @@ function Entry({ entry: e, open, onToggle }: { entry: LogEntry; open: boolean; o
   const openCount = e.open?.length ?? 0;
 
   return (
-    <li>
+    // content-visibility: entries off screen skip style and layout, which keeps "Alles uitklappen"
+    // and opening a dialog fast on a phone (INP). The padding keeps focus rings and the jump
+    // highlight inside the li's paint containment.
+    <li className="-m-1.5 p-1.5 [contain-intrinsic-size:auto_6.25rem] [content-visibility:auto]">
       <details
         id={logAnchor(e.n)}
         open={open}
         onToggle={(ev) => onToggle((ev.currentTarget as HTMLDetailsElement).open)}
-        className="group rounded-2xl border border-line bg-card transition-colors open:border-ink/30"
+        className="group relative rounded-2xl border border-line bg-card transition-colors open:border-ink/30"
       >
         <summary className="grid grid-cols-[2.75rem_1fr_auto] items-start gap-3 rounded-2xl p-3.5 hover:bg-paper/60 md:scroll-mt-40 md:grid-cols-[3.25rem_1fr_auto] md:p-4">
           <span className="grid h-9 place-items-center rounded-xl bg-paper-2 font-display font-bold tabular-nums group-open:bg-ink group-open:text-paper md:h-10">
@@ -268,11 +271,11 @@ function Entry({ entry: e, open, onToggle }: { entry: LogEntry; open: boolean; o
 
         {/* The body is only rendered once the entry is open: 51 closed entries stay cheap to render and lay out. */}
         {open && (
-          <div className="grid gap-4 border-t border-line px-3.5 pt-4 pb-5 md:pl-[4.75rem] md:pr-6">
+          <div className="grid gap-4 border-t border-line px-3.5 pt-4 pb-5 md:pl-[4.75rem] md:pr-6 md:[&_a]:scroll-mt-40">
             {e.items.length > 0 && (
               <ul className="grid gap-2.5">
                 {e.items.map((it, i) => (
-                  <li key={i} className="grid grid-cols-[5.5rem_1fr] items-start gap-3 md:grid-cols-[6.25rem_1fr]">
+                  <li key={i} className="grid gap-1.5 sm:grid-cols-[5.5rem_1fr] sm:items-start sm:gap-3 md:grid-cols-[6.25rem_1fr]">
                     <StatusChip status={it.status} className="justify-self-start" />
                     <p className="leading-relaxed">{it.text}</p>
                   </li>

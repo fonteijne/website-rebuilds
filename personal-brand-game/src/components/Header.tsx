@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import Modal from './ui/Modal';
+import { useEffect, useId, useRef, useState } from 'react';
 import { goToHash } from '../lib/anchors';
 
 export const nav = [
@@ -14,10 +13,39 @@ export const nav = [
 
 export default function Header() {
   const [open, setOpen] = useState(false);
-  // Section chosen in the menu; we navigate once the dialog has closed and restored focus.
-  const pending = useRef<string | null>(null);
+  const root = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  // A disclosure, not a modal: a 7-link menu does not need the rest of this long page made
+  // inert, and making ~3,000 elements inert costs a full style recalc on a phone (INP).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [open]);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line/80 bg-paper/95">
+    <header
+      ref={root}
+      className="sticky top-0 z-40 border-b border-line/80 bg-paper"
+      onBlur={(e) => {
+        // Close once keyboard focus leaves the header (and its menu).
+        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
+      }}
+    >
       <div className="wrap flex h-16 items-center justify-between gap-2 sm:gap-4">
         <a href="#top" className="flex items-center gap-2.5 font-display text-[1.05rem] font-bold tracking-tight">
           <Logo />
@@ -43,50 +71,50 @@ export default function Header() {
           </ul>
         </nav>
         <button
+          ref={toggle}
           type="button"
           className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-card px-3 text-sm font-semibold sm:px-4 lg:hidden"
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
         >
           <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true">
-            <path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            {open ? (
+              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            ) : (
+              <path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            )}
           </svg>
           Menu
         </button>
       </div>
-      <Modal
-        open={open}
-        onClose={() => {
-          setOpen(false);
-          const hash = pending.current;
-          pending.current = null;
-          if (hash) requestAnimationFrame(() => goToHash(hash));
-        }}
-        title="Ga naar"
+      <nav
+        id={panelId}
+        aria-label="Secties (menu)"
+        hidden={!open}
+        className="absolute inset-x-0 top-full border-b border-line bg-card shadow-[0_24px_40px_-28px_rgb(23_20_15/0.5)] lg:hidden"
       >
-        <nav aria-label="Secties (menu)">
-          <ul className="grid gap-1">
-            {nav.map((l) => (
-              <li key={l.href}>
-                <a
-                  href={l.href}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    pending.current = l.href;
-                    setOpen(false);
-                  }}
-                  className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-xl font-semibold hover:bg-paper-2"
-                >
-                  {l.label}
-                  <span aria-hidden="true" className="text-xp-ink">
-                    →
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </Modal>
+        <ul className="wrap grid gap-1 py-3">
+          {nav.map((l) => (
+            <li key={l.href}>
+              <a
+                href={l.href}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setOpen(false);
+                  goToHash(l.href);
+                }}
+                className="flex items-center justify-between rounded-2xl px-4 py-3 font-display text-xl font-semibold hover:bg-paper-2"
+              >
+                {l.label}
+                <span aria-hidden="true" className="text-xp-ink">
+                  →
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </header>
   );
 }

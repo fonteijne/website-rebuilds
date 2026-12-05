@@ -12,7 +12,13 @@ export function goToHash(hash: string, push = true) {
   whenFullyMounted(() => {
     const el = document.getElementById(id);
     if (!el) return;
-    scrollToEl(el, id === 'top' ? -1000 : -72);
+    // A section heading: scroll to its section instead. The section is never transformed (the heading may
+    // still wait for its reveal, 28px lower), and its own top padding keeps the eyebrow clear of the header.
+    const section = el.closest('section');
+    const toSection = !!section && section.getAttribute('aria-labelledby') === id;
+    if (id === 'top') scrollToEl(el, -1000);
+    else if (toSection) scrollToEl(section, -16);
+    else scrollToEl(el, -80);
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
     el.focus({ preventScroll: true });
     if (push) history.pushState(null, '', `#${id}`);
