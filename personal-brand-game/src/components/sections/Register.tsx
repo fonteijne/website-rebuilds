@@ -147,7 +147,7 @@ export default function Register() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Zoek, bijv. ‘URL’ of ‘Benno’"
+                placeholder="Zoek in het logboek"
                 className="h-11 w-full rounded-xl border border-ink/55 bg-paper pr-3 pl-9 text-base placeholder:text-ink-3 focus:border-ink"
               />
             </label>

@@ -37,27 +37,30 @@ export default function Prototype() {
   return (
     <section aria-labelledby="prototype" className="py-20 md:py-28">
       <div className="wrap grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+        <div>
           <SectionHead
             id="prototype"
             eyebrow="Klikbare schets"
             title="Zo zou week 1 van Carsten kunnen voelen."
             intro="Een illustratie op basis van de besluiten en voorstellen tot nu toe, geen definitief ontwerp. De missies zijn voorbeelden en de punten zijn de voorlopige illustratie van 10, 25 en 50 XP."
           />
-          <h3 className="font-display text-lg font-bold" data-reveal>
-            Probeer dit
-          </h3>
-          <ul className="mt-4 grid gap-3">
-            {tryThis.map((t, i) => (
-              <li key={t.text} data-reveal className="flex gap-3">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-xp font-display text-sm font-bold">{i + 1}</span>
-                <div>
-                  <p>{t.text}</p>
-                  <Refs refs={t.refs} className="mt-1" />
-                </div>
-              </li>
-            ))}
-          </ul>
+          {/* Only the instructions stick on desktop: the whole column is taller than a laptop screen. */}
+          <div className="lg:sticky lg:top-24">
+            <h3 className="font-display text-lg font-bold" data-reveal>
+              Probeer dit
+            </h3>
+            <ul className="mt-4 grid gap-3">
+              {tryThis.map((t, i) => (
+                <li key={t.text} data-reveal className="flex gap-3">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-xp font-display text-sm font-bold">{i + 1}</span>
+                  <div>
+                    <p>{t.text}</p>
+                    <Refs refs={t.refs} className="mt-1" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
         <div ref={host}>
