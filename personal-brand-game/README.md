@@ -18,7 +18,7 @@ Overal staan verwijzingen als "Logboek #28". Een klik springt naar dat item en k
 
 ## Stack
 
-Vite · React 19 · TypeScript · Tailwind CSS v4 (`@tailwindcss/vite`) · GSAP 3 + `@gsap/react` (ScrollTrigger, SplitText, DrawSVG) · Lenis, aangedreven door `gsap.ticker` · fonts via `@fontsource-variable` (Bricolage Grotesque, Inter).
+Vite · React 19 · TypeScript · Tailwind CSS v4 (`@tailwindcss/vite`) · GSAP 3 + `@gsap/react` (ScrollTrigger, DrawSVG) · Lenis, aangedreven door `gsap.ticker` · fonts via `@fontsource-variable` (Bricolage Grotesque, Inter).
 
 ## Ontwikkelen
 
@@ -52,6 +52,7 @@ src/
     gsap.ts         registreert de plugins op één plek, plus de media queries
     anchors.ts      in-page navigatie (scrollen + focus), met en zonder Lenis
     logFocus.ts     springen naar een logboek-item
+    mount.ts        secties stapsgewijs laden na de eerste paint
 tests/content.test.ts  nummering, verwijzingen, en geen verzonnen scores
 ```
 
@@ -67,6 +68,18 @@ tests/content.test.ts  nummering, verwijzingen, en geen verzonnen scores
 - Alle animaties gebruiken `useGSAP` met een `scope` en `gsap.matchMedia()`. Bij `prefers-reduced-motion: reduce` start Lenis niet en blijft alles statisch en volledig leesbaar.
 - We animeren alleen `transform` en `opacity`; de reveal-animatie gebruikt `opacity`, dus inhoud blijft focusbaar.
 - Dialogen zijn native `<dialog>`-elementen (focus blijft binnen, Esc sluit). Lenis pauzeert zolang een dialoog open is.
+
+## Performance
+
+De pagina is lang (51 logboek-items, ruim 80 open vragen). Om de main thread vrij te houden:
+
+- De hero rendert eerst; daarna komt na elke paint één sectie bij (`src/lib/mount.ts`). Ankerlinks en "Logboek #n"-verwijzingen wachten tot alles er is (en laden de rest direct als je eerder klikt). Bij een deep link (`#log-12`) laadt alles meteen.
+- Animaties van secties onder de vouw starten in een eigen taak na de commit (`useDeferredGSAP` in `src/lib/gsap.ts`), zodat geen taak lang blokkeert.
+- De inhoud van een logboek-item rendert pas als je het openklapt.
+- De kop in de hero is in de markup in woorden gesplitst (geen SplitText-meting); de grootste alinea (LCP) heeft geen fade-in.
+- De twee Latin-fontbestanden worden voorgeladen (`vite.config.ts`).
+
+Gemeten met Lighthouse 13 (mobiel, gesimuleerde throttling) op `npm run preview`: Performance 97–99, TBT 130–160 ms, LCP 0,8–1,7 s, CLS 0, Accessibility 100, Best Practices 100.
 
 ## Vercel
 
