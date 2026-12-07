@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { cta, footer, nav, site } from "@/lib/content";
+import Logo from "@/components/ui/Logo";
+import Icon from "@/components/ui/Icon";
+
+export default function Footer() {
+  return (
+    <footer className="relative overflow-hidden border-t border-sand/10 bg-night">
+      <div aria-hidden className="glow-cobalt pointer-events-none absolute -bottom-64 left-1/2 h-[30rem] w-[60rem] -translate-x-1/2 opacity-40" />
+      <div className="container-x relative py-16 lg:py-20">
+        <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr_1fr]">
+          <div>
+            <Link href="/" aria-label={`${site.name} home`} className="inline-flex text-white">
+              <Logo className="h-14 w-auto" />
+            </Link>
+            <p className="text-h3 text-gradient mt-6 max-w-sm">{footer.tagline}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href={cta.primary.href} className="btn btn-primary btn-sm">
+                {cta.primary.label}
+              </Link>
+              <Link href={cta.contact.href} className="btn btn-ghost btn-sm">
+                {cta.contact.label}
+              </Link>
+            </div>
+          </div>
+
+          <nav aria-label="Footer">
+            <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-sky">Platform</h2>
+            <ul className="mt-5 space-y-3 text-sand/75">
+              {nav.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="transition-colors hover:text-white">
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link href={cta.primary.href} className="transition-colors hover:text-white">
+                  Book a demo
+                </Link>
+              </li>
+            </ul>
+          </nav>
+
+          <div>
+            <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-sky">Contact</h2>
+            <ul className="mt-5 space-y-3 text-sand/75">
+              <li>
+                <a href={site.phoneHref} className="inline-flex items-center gap-2 transition-colors hover:text-white">
+                  <Icon name="phone" className="size-4" />
+                  {cta.expert.label}: {site.phone}
+                </a>
+              </li>
+              <li>
+                <Link href={cta.contact.href} className="inline-flex items-center gap-2 transition-colors hover:text-white">
+                  <Icon name="mail" className="size-4" />
+                  {cta.contact.label}
+                </Link>
+              </li>
+              <li className="pt-2 text-sm leading-relaxed text-sand/55">
+                {site.company.legalName}
+                <br />
+                {site.company.street}, {site.company.postalCode} {site.company.city}, {site.company.country}
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="hairline mt-14" />
+
+        <div className="mt-8 flex flex-col gap-6 text-sm text-sand/60 lg:flex-row lg:items-center lg:justify-between">
+          <p>
+            {footer.copyright}{" "}
+            <a href={site.parent.url} className="underline decoration-sand/30 underline-offset-4 transition-colors hover:text-white" rel="noopener">
+              {footer.partOf}
+            </a>
+          </p>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2">
+            {footer.legal.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="transition-colors hover:text-white">
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </footer>
+  );
+}

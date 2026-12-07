@@ -1,0 +1,243 @@
+"use client";
+
+import { useRef } from "react";
+import { gsap, ScrollTrigger, useGSAP, MQ } from "@/lib/gsap";
+import { hero } from "@/lib/content";
+import Logo from "@/components/ui/Logo";
+import Icon from "@/components/ui/Icon";
+
+/**
+ * Animated recreation of the real Bonzai Chat UI (screenshot on iobonzai.com): model picker,
+ * greeting, prompt and an on-brand answer. Pure HTML/CSS + one GSAP timeline that plays
+ * once when the hero is visible (gsap-skills: gsap-react, gsap-timeline, gsap-performance).
+ *
+ * - SSR renders the "start" state; elements that appear later are hidden only when JS runs
+ *   (`[.js_&]:` variants), so without JS the mock is still a clean, readable UI.
+ * - Reduced motion: jump to the final state, no movement.
+ * - Transform/opacity only; the typing effect reveals pre-rendered characters (no text
+ *   updates per frame, no React state).
+ * - Decorative: the whole mock is aria-hidden (the hero copy carries the message).
+ */
+
+const monogram: Record<string, string> = { openai: "O", google: "G", anthropic: "A" };
+
+function ModelIcon({ icon }: { icon: string }) {
+  if (icon === "bonzai") return <Logo variant="mark" className="size-5 text-sand" />;
+  if (icon === "feather")
+    return (
+      <svg viewBox="0 0 24 24" className="size-5 text-sand/80" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+        <path d="M19 5c-6 0-11 4.5-11 11v3m0-3c4 0 8-2 9.5-6M8 16l-3 3" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  return (
+    <span className="grid size-5 place-items-center rounded-full border border-sand/40 text-[0.6rem] font-bold text-sand/90">
+      {monogram[icon] ?? "•"}
+    </span>
+  );
+}
+
+export default function HeroMock() {
+  const root = useRef<HTMLDivElement>(null);
+  const { mock } = hero;
+  const chars = Array.from(mock.prompt);
+  // The model that gets picked in the animation (Anthropic, last item).
+  const pickIndex = mock.models.length - 1;
+
+  useGSAP(
+    () => {
+      const el = root.current;
+      if (!el) return;
+      const q = gsap.utils.selector(el);
+      const mm = gsap.matchMedia();
+
+      mm.add({ reduce: MQ.reduce, motion: MQ.motion }, (ctx) => {
+        const { reduce } = ctx.conditions as { reduce: boolean };
+        const highlight = q("[data-highlight]")[0] as HTMLElement | undefined;
+        const items = q("[data-model]") as HTMLElement[];
+        // The picker is hidden on small screens (display: none → offsetParent null).
+        const pickerVisible = !!items[0]?.offsetParent;
+        const offsetOf = (i: number) => (items[i] && items[0] ? items[i].offsetTop - items[0].offsetTop : 0);
+
+        const final = () => {
+          gsap.set(q("[data-placeholder]"), { autoAlpha: 0 });
+          gsap.set(q("[data-char]"), { autoAlpha: 1 });
+          gsap.set(q("[data-late]"), { autoAlpha: 1, y: 0, scale: 1 });
+          gsap.set(q("[data-line]"), { scaleX: 1 });
+          gsap.set(q("[data-cursor]"), { autoAlpha: 0 });
+          if (highlight) gsap.set(highlight, { y: offsetOf(pickIndex) });
+          q("[data-model]").forEach((m, i) => m.toggleAttribute("data-active", i === pickIndex));
+        };
+
+        if (reduce) {
+          final();
+          return;
+        }
+
+        gsap.set(q("[data-late]"), { autoAlpha: 0, y: 10 });
+        gsap.set(q("[data-char]"), { autoAlpha: 0 });
+        gsap.set(q("[data-line]"), { scaleX: 0, transformOrigin: "left center" });
+
+        const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
+        // 1. cursor glides over the model list, highlight follows (desktop/tablet picker only)
+        if (pickerVisible && highlight) {
+          tl.fromTo(q("[data-cursor]"), { autoAlpha: 0, x: 40, y: 10 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.6 }, 0.4);
+          for (let i = 1; i <= pickIndex; i++) {
+            tl.to(highlight, { y: offsetOf(i), duration: 0.32, ease: "power2.inOut" }, ">+0.12");
+            tl.to(q("[data-cursor]"), { y: offsetOf(i), duration: 0.32, ease: "power2.inOut" }, "<");
+          }
+          tl.add(() => items.forEach((m, i) => m.toggleAttribute("data-active", i === pickIndex)));
+          tl.to(q("[data-check]"), { scale: 1.25, duration: 0.15, yoyo: true, repeat: 1 }, "<");
+          tl.to(q("[data-cursor]"), { autoAlpha: 0, duration: 0.3 }, ">+0.2");
+        } else {
+          tl.add(() => items.forEach((m, i) => m.toggleAttribute("data-active", i === pickIndex)), 0.3);
+        }
+        // 2. prompt types in
+        tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.2 }, ">");
+        tl.to(q("[data-char]"), { autoAlpha: 1, duration: 0.01, stagger: 0.035, ease: "none" }, ">");
+        // 3. send → answer builds up
+        tl.to(q("[data-send]"), { scale: 0.86, duration: 0.12, yoyo: true, repeat: 1 }, ">+0.15");
+        tl.to(q("[data-answer]"), { autoAlpha: 1, y: 0, duration: 0.5 }, ">");
+        tl.to(q("[data-line]"), { scaleX: 1, duration: 0.7, stagger: 0.12, ease: "power2.out" }, "<+0.15");
+        tl.to(q("[data-tag]"), { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.1 }, ">-0.2");
+
+        // Play once the mock is on screen; pause if it leaves before finishing.
+        const st = ScrollTrigger.create({
+          trigger: el,
+          start: "top 85%",
+          end: "bottom top",
+          onToggle: (self) => (self.isActive ? tl.play() : tl.pause()),
+        });
+        return () => {
+          st.kill();
+          tl.kill();
+        };
+      });
+
+      return () => mm.revert();
+    },
+    { scope: root },
+  );
+
+  return (
+    <div ref={root} aria-hidden className="relative select-none">
+      <div className="card-night relative overflow-hidden rounded-[1.75rem] p-3 shadow-[0_40px_120px_-30px_rgb(0_0_210/0.65)] sm:p-4">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_80%_0%,rgb(0_0_210/0.28),transparent_60%)]" />
+
+        <div className="relative grid gap-3 sm:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)] sm:gap-4">
+          {/* Left: brand pill + model picker */}
+          <div className="flex flex-col gap-3">
+            <div className="flex w-fit items-center gap-2 rounded-xl bg-night/80 px-3 py-2 ring-1 ring-sand/10">
+              <Logo variant="mark" className="size-5 text-sand" />
+              <span className="text-sm font-bold text-sand">{mock.brand}</span>
+            </div>
+            <div className="relative hidden rounded-2xl bg-white/[0.045] p-2 ring-1 ring-sand/10 sm:block">
+              <p className="px-2 pb-2 pt-1 text-xs text-sand/40">{mock.searchPlaceholder}</p>
+              <ul className="relative">
+                <span
+                  data-highlight
+                  className="absolute inset-x-0 top-0 h-10 rounded-xl bg-night/90 ring-1 ring-sand/10"
+                />
+                {mock.models.map((m, i) => (
+                  <li
+                    key={m.id}
+                    data-model
+                    data-active={i === 0 ? "" : undefined}
+                    className="group/m relative flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-[0.8rem] font-bold text-sand/70 data-[active]:text-sand"
+                  >
+                    <ModelIcon icon={m.icon} />
+                    <span className="truncate">{m.label}</span>
+                    <span
+                      data-check
+                      className="ml-auto hidden size-4 place-items-center rounded-full bg-cobalt text-white group-data-[active]/m:grid"
+                    >
+                      <Icon name="check" className="size-4" strokeWidth={2.4} />
+                    </span>
+                  </li>
+                ))}
+                {/* pointer cursor */}
+                <span data-cursor className="absolute right-6 top-4 opacity-0 [.js_&]:opacity-0">
+                  <svg viewBox="0 0 24 24" className="size-5 drop-shadow" aria-hidden>
+                    <path d="M5 3l14 8-6 1.6L10 19 5 3Z" fill="#fff" stroke="#00000f" strokeWidth="1.2" strokeLinejoin="round" />
+                  </svg>
+                </span>
+              </ul>
+            </div>
+          </div>
+
+          {/* Right: chat */}
+          <div className="relative flex flex-col justify-between gap-4 rounded-2xl bg-white/[0.035] p-4 ring-1 ring-sand/10">
+            <div className="flex flex-col items-center pt-2 text-center">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-9 place-items-center rounded-full bg-cobalt shadow-[0_0_30px_rgb(0_0_210/0.7)]">
+                  <Logo variant="mark" className="size-6 text-white" />
+                </span>
+                <span className="text-xl font-bold tracking-tight text-white sm:text-2xl">{mock.greeting}</span>
+              </div>
+              <p className="mt-1 text-xs text-sand/60">{mock.greetingSub}</p>
+              {/* Small screens: the picker collapses into the selected-model chip. */}
+              <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-night/80 px-3 py-1.5 text-[0.7rem] font-bold text-sand ring-1 ring-sand/15 sm:hidden">
+                <ModelIcon icon={mock.models[pickIndex].icon} />
+                {mock.models[pickIndex].label}
+              </span>
+            </div>
+
+            {/* Answer (appears after send) */}
+            <div
+              data-answer
+              data-late
+              className="rounded-xl bg-night/70 p-3 ring-1 ring-sand/10 [.js_&]:opacity-0"
+            >
+              <div className="flex items-center gap-2">
+                <span className="grid size-6 place-items-center rounded-full bg-cobalt">
+                  <Logo variant="mark" className="size-4 text-white" />
+                </span>
+                <span className="h-2 w-16 rounded-full bg-sand/25" />
+              </div>
+              <div className="mt-3 space-y-2">
+                <span data-line className="block h-2 w-[92%] rounded-full bg-sand/20" />
+                <span data-line className="block h-2 w-[80%] rounded-full bg-sand/20" />
+                <span data-line className="block h-2 w-[64%] rounded-full bg-sky/30" />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {mock.tags.map((t) => (
+                  <span
+                    key={t}
+                    data-tag
+                    data-late
+                    className="inline-flex items-center gap-1 rounded-full bg-cobalt/25 px-2 py-0.5 text-[0.65rem] font-bold text-sky ring-1 ring-sky/25 [.js_&]:opacity-0"
+                  >
+                    <Icon name="check" className="size-3" strokeWidth={2.4} />
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Composer */}
+            <div className="rounded-xl bg-[#3c3c47]/70 p-3 ring-1 ring-sand/10">
+              <p className="relative min-h-[2.6em] text-[0.8rem] leading-snug text-sand">
+                <span data-placeholder className="absolute inset-0 text-sand/45">
+                  {mock.inputPlaceholder}
+                </span>
+                {chars.map((c, i) => (
+                  <span key={i} data-char className="[.js_&]:opacity-0">
+                    {c}
+                  </span>
+                ))}
+              </p>
+              <div className="mt-2 flex items-center gap-2 text-sand/70">
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                  <path d="m16.5 7.5-7.8 7.8a2 2 0 1 0 2.8 2.8l8-8a4 4 0 0 0-5.6-5.6l-8 8a6 6 0 0 0 8.5 8.5l6.6-6.6" strokeLinecap="round" />
+                </svg>
+                <span className="ml-auto text-[0.65rem] text-sand/45">{mock.usage}</span>
+                <span data-send className="grid size-7 place-items-center rounded-full bg-cobalt text-white">
+                  <Icon name="arrow" className="size-4 -rotate-90" strokeWidth={2.2} />
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

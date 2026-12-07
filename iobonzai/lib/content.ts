@@ -1,0 +1,569 @@
+/**
+ * All copy for the iO Bonzai sales page lives here (CLAUDE.md: no content in components).
+ *
+ * Source rule: every claim about iO Bonzai is taken from the live site iobonzai.com
+ * (homepage, /demo, FAQ, legal pages), sometimes shortened or reordered for a
+ * sales-page structure. Nothing is invented: no metrics, testimonials or timelines.
+ * Third-party statistics are quoted with source and year (see `problem.stats`).
+ *
+ * Section order follows the research blueprint (README → "Sales page structure").
+ */
+
+export const site = {
+  name: "iO Bonzai",
+  /** Canonical brand domain (old site). The deploy URL comes from lib/seo.ts. */
+  url: "https://www.iobonzai.com",
+  title: "iO Bonzai | Unified, secure AI platform for all organizations",
+  description:
+    "iO Bonzai unifies AI across your tools and teams—secure, EU-hosted and ready to scale. Control brand quality, cost and compliance. Book a demo.",
+  ogTitle: "All your AI, unified, secure and ready to scale",
+  ogDescription:
+    "Unify AI across tools and teams. Maintain control over brand quality, cost and compliance—with EU-hosted, enterprise-grade security.",
+  phone: "+32 (0)498 61 14 84",
+  phoneHref: "tel:+32498611484",
+  /** No public sales address on iobonzai.com. Empty = no mailto fallback in forms. */
+  salesEmail: "",
+  parent: { name: "iO", url: "https://www.iodigital.com" },
+  company: {
+    legalName: "iO Group NV",
+    street: "Zavelheide 15",
+    postalCode: "2200",
+    city: "Herentals",
+    country: "Belgium",
+    countryCode: "BE",
+    enterpriseNumber: "0712.677.311",
+  },
+};
+
+export const cta = {
+  primary: { label: "Book my demo", href: "/demo" },
+  header: { label: "Book a demo", href: "/demo" },
+  contact: { label: "Get in touch", href: "/get-in-touch" },
+  expert: { label: "Talk to an expert", href: site.phoneHref, value: site.phone },
+  /** From /demo "What can you expect?" and the homepage demo block. */
+  reassurance: "30-minute walkthrough · No commitment or technical setup required",
+};
+
+export const nav = [
+  { label: "Platform", href: "/#platform" },
+  { label: "Use cases", href: "/#use-cases" },
+  { label: "Security", href: "/#security" },
+  { label: "FAQ", href: "/#faq" },
+] as const;
+
+/* ------------------------------------------------------------------ */
+/* 1. Hero                                                             */
+/* ------------------------------------------------------------------ */
+
+export const hero = {
+  eyebrow: "The unified AI platform · EU-hosted",
+  /** Brand line kept verbatim (split per visual line for the CSS reveal). */
+  titleLines: ["All your AI,", "unified, secure", "and ready to scale."],
+  /** Concrete subheadline (what, for whom, why different) built from site claims. */
+  lead:
+    "One secure platform for every team: a branded company GPT, ready-made AI agents for marketing and one AI layer across your tools. Your teams move fast, while you keep control over brand quality, cost and compliance.",
+  primary: { label: "Book my demo", href: "/demo" },
+  secondary: { label: "Explore the platform", href: "#platform" },
+  reassurance: "30-minute walkthrough. No obligation.",
+  trust: [
+    { icon: "shield", label: "ISO 27001 certified" },
+    { icon: "eu", label: "EU-hosted" },
+    { icon: "check", label: "GDPR-by-design" },
+    { icon: "lock", label: "Never used to train models" },
+  ],
+  /** Hero product mock (recreated from the real Bonzai Chat UI screenshot on the site). */
+  mock: {
+    brand: "iO Bonzai",
+    searchPlaceholder: "Search models...",
+    models: [
+      { id: "bonzai", label: "iO Bonzai", icon: "bonzai" },
+      { id: "assistants", label: "Assistants", icon: "feather" },
+      { id: "openai", label: "iO Bonzai OpenAI", icon: "openai" },
+      { id: "google", label: "iO Bonzai Google", icon: "google" },
+      { id: "anthropic", label: "iO Bonzai Anthropic", icon: "anthropic" },
+    ],
+    greeting: "Good morning,…",
+    greetingSub: "Use iO Bonzai for general-purpose tasks.",
+    inputPlaceholder: "Message iO Bonzai",
+    /** Illustrative prompt typed in the mock (an example task, not a claim). */
+    prompt: "Rewrite our product page intro in our tone of voice",
+    usage: "0.0 % used",
+    tags: ["On-brand", "EU-hosted", "Your data stays yours"],
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* 2. Client logos                                                     */
+/* ------------------------------------------------------------------ */
+
+export const clients = {
+  title: "Brands we’re proud to build iO Bonzai with",
+  /** w/h = SVG viewBox (aspect ratio); files in public/img/logos. */
+  logos: [
+    { name: "Port of Antwerp", file: "client-port-of-antwerp.svg", w: 120, h: 53 },
+    { name: "Essent", file: "client-essent.svg", w: 119, h: 26 },
+    { name: "Miele", file: "client-miele.svg", w: 139, h: 34 },
+    { name: "Sibelga", file: "client-sibelga.svg", w: 119, h: 55 },
+    { name: "Plopsa", file: "client-plopsa.svg", w: 120, h: 45 },
+    { name: "BIV", file: "client-biv.svg", w: 73, h: 73 },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 3. Problem (PAS) + before/after                                     */
+/* ------------------------------------------------------------------ */
+
+export const problem = {
+  eyebrow: "The problem",
+  title: "Your teams already use AI. Just not together.",
+  body: [
+    "AI adoption often leads to isolated tools, shadow IT, and compliance risk.",
+    "Generic AI tools create inconsistent output, data risk and uneven adoption.",
+  ],
+  /** Neutral third-party data, shown with source and year (research-cro.md, R16). */
+  stats: [
+    {
+      value: 78,
+      suffix: "%",
+      label: "of AI users bring their own AI tools to work",
+      source: "Microsoft & LinkedIn, Work Trend Index 2024",
+      href: "https://news.microsoft.com/source/2024/05/08/microsoft-and-linkedin-release-the-2024-work-trend-index-on-the-state-of-ai-at-work/",
+    },
+    {
+      value: 48,
+      suffix: "%",
+      label: "admit entering non-public company information into GenAI tools",
+      source: "Cisco Data Privacy Benchmark 2024",
+      href: "https://newsroom.cisco.com/c/r/newsroom/en/us/a/y2024/m01/organizations-ban-use-of-generative-ai-over-data-privacy-security-cisco-study.html",
+    },
+    {
+      value: 27,
+      suffix: "%",
+      label: "of organizations had banned GenAI, at least temporarily",
+      source: "Cisco Data Privacy Benchmark 2024",
+      href: "https://newsroom.cisco.com/c/r/newsroom/en/us/a/y2024/m01/organizations-ban-use-of-generative-ai-over-data-privacy-security-cisco-study.html",
+    },
+  ],
+  diagram: {
+    title: "From AI silos to one AI layer",
+    beforeLabel: "Without iO Bonzai",
+    afterLabel: "With iO Bonzai",
+    /** Generic categories of scattered AI use (illustrative, no vendor names). */
+    silos: [
+      "Personal chatbot accounts",
+      "AI inside the CMS",
+      "AI inside the CRM",
+      "Browser plug-ins",
+      "Translation tools",
+      "Standalone writing apps",
+    ],
+    beforePoints: ["Isolated tools", "Shadow IT", "Inconsistent output", "Compliance risk"],
+    hub: "iO Bonzai",
+    hubCaption: "One unified, secure AI layer",
+    afterPoints: ["One secure environment", "Same quality everywhere", "Full visibility for IT and legal"],
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* 4. Platform (Chat / Apps / Connect)                                 */
+/* ------------------------------------------------------------------ */
+
+export type ProductId = "chat" | "apps" | "connect";
+
+export const platform = {
+  eyebrow: "Introducing iO Bonzai",
+  title: "Your AI platform for structure, speed and compliance",
+  lead: "Three building blocks, one platform. Start where your teams need it most and grow from there.",
+  products: [
+    {
+      id: "chat" as ProductId,
+      name: "Bonzai",
+      nameStrong: "Chat",
+      tagline: "A trusted AI-sidekick for everyday work",
+      outcome: "Every team gets a secure company GPT that works in your tone of voice.",
+      body: "A secure, branded GPT for all your teams. Aligned with your content, guidelines and tone of voice. Choose the model that fits your needs: ChatGPT, Gemini or Claude.",
+      bullets: ["Everyday AI for faster work", "Secure and on-brand", "Aligned with your content"],
+      visual: "chat",
+      cta: { label: "See Chat in a demo", href: "/demo?interest=chat" },
+    },
+    {
+      id: "apps" as ProductId,
+      name: "Bonzai",
+      nameStrong: "Apps",
+      tagline: "Ready-made AI for marketing teams",
+      outcome: "Marketing ships GEO, content and campaign work with ready-made AI agents.",
+      body: "Ready-to-use AI agents for GEO, content operations, conversational search, campaigns and more. Built to accelerate marketing performance, without losing control.",
+      bullets: ["AI for real marketing tasks", "Ready to use", "ROI & business impact"],
+      visual: "apps",
+      cta: { label: "See Apps in a demo", href: "/demo?interest=geo" },
+    },
+    {
+      id: "connect" as ProductId,
+      name: "Bonzai",
+      nameStrong: "Connect",
+      tagline: "One AI layer connecting your entire ecosystem",
+      outcome: "One set of AI rules across your data, tools and workflows.",
+      body: "Bonzai Connect coordinates how AI interacts with your data, tools and workflows. Creating one consistent AI layer across your tools, so content, automation and insights follow the same rules and quality standards everywhere.",
+      bullets: ["One AI layer for your data", "Same quality everywhere", "No more AI silos"],
+      visual: "connect",
+      cta: { label: "See Connect in a demo", href: "/demo?interest=cms" },
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 5. How it works                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Built from site claims; no timelines (to be confirmed by iO, see README). */
+export const howItWorks = {
+  eyebrow: "How it works",
+  title: "From scattered tools to one AI layer in three steps",
+  steps: [
+    {
+      n: "01",
+      title: "Connect your ecosystem",
+      body: "Link iO Bonzai to your data, tools and workflows, from CMS and CRM to DAM and HubSpot.",
+    },
+    {
+      n: "02",
+      title: "Make it yours",
+      body: "Align AI with your content, guidelines and tone of voice. Choose the model that fits each task.",
+    },
+    {
+      n: "03",
+      title: "Scale with control",
+      body: "Give every team safe workflows, standards and guidance, with full visibility and control for IT and legal.",
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 6. Use cases                                                        */
+/* ------------------------------------------------------------------ */
+
+export const useCases = {
+  eyebrow: "Use cases",
+  title: "What our clients use iO Bonzai for",
+  items: [
+    {
+      id: "bonzai-chat",
+      kicker: "Bonzai Chat & Assistants",
+      title: "A trusted AI-sidekick for everyday work",
+      body: "Generic AI tools create inconsistent output, data risk and uneven adoption. Bonzai Chat is a secure company GPT, aligned with your brand, policies and teams.",
+      image: "useChat",
+      alt: "Bonzai Chat interface with a model picker for iO Bonzai, Assistants, OpenAI, Google and Anthropic models",
+    },
+    {
+      id: "geo-tracker",
+      kicker: "GEO Tracker",
+      title: "Understand how AI models see your brand.",
+      body: "As customers increasingly rely on AI-generated answers, brand visibility is no longer driven by traditional search results alone, but by how AI models interpret and cite your content.",
+      image: "useGeo",
+      alt: "GEO Tracker dashboard showing brand visibility scores across AI models",
+    },
+    {
+      id: "io-search",
+      kicker: "iO Search",
+      title: "Intent-based search for your website or internal knowledge base.",
+      body: "While traditional search forces users to guess the right keywords, iO Search removes friction by understanding intent and context. This way, users get relevant answers instead of lists of results.",
+      image: "useSearch",
+      alt: "iO Search contextual search field",
+    },
+    {
+      id: "cms-integration",
+      kicker: "Integrates with any CMS",
+      title: "Reinvent your content operations.",
+      body: "Unlike AI features built into a single CMS, iO Bonzai works as a unified layer across tools and channels: supporting translations, page building, SEO & GEO optimization and promptable analytics with consistency and control at scale.",
+      image: "useCms",
+      alt: "Grid of connected content tools around the iO Bonzai icon",
+    },
+    {
+      id: "hubspot-integration",
+      kicker: "HubSpot Integration",
+      title: "HubSpot workflows infused with secure, EU-hosted AI.",
+      body: "iO Bonzai adds a governed AI layer on top of HubSpot, ensuring AI enhances automation without compromising data protection, brand standards or accountability.",
+      image: "useHubspot",
+      alt: "HubSpot icon next to ISO 27001, EU and GDPR badges",
+    },
+  ],
+};
+
+/** Decorative, scroll-linked text band (aria-hidden). */
+export const band = ["Unified", "Secure", "On-brand", "EU-hosted", "Ready to scale"];
+
+/* ------------------------------------------------------------------ */
+/* 7. Mid-page demo CTA                                                */
+/* ------------------------------------------------------------------ */
+
+export const demoBand = {
+  title: "See Bonzai in action",
+  body: [
+    "Bonzai connects strategy, creativity and technology into one AI platform. But the real difference becomes clear when you see it working.",
+    "In a short demo we’ll show how teams use Bonzai to create, manage and scale content, campaigns and experiences.",
+  ],
+  reassurance: "30 minute walkthrough. No obligation.",
+  cta: { label: "Book my demo", href: "/demo" },
+};
+
+/* ------------------------------------------------------------------ */
+/* 8. Models                                                           */
+/* ------------------------------------------------------------------ */
+
+export const models = {
+  eyebrow: "Model choice",
+  title: "iO Bonzai works with leading AI models",
+  body: "Safe doesn’t mean limited. iO Bonzai gives access to multiple leading language models in a controlled setup. Customer data is never used to train models.",
+  /** w/h = SVG viewBox (the files have generous vertical padding). */
+  logos: [
+    { name: "OpenAI", file: "model-openai.svg", w: 861, h: 410 },
+    { name: "Anthropic", file: "model-anthropic.svg", w: 924, h: 410 },
+    { name: "Google Gemini", file: "model-google-gemini.svg", w: 699, h: 410 },
+    { name: "Mistral AI", file: "model-mistral-ai.svg", w: 782, h: 410 },
+    { name: "DeepSeek", file: "model-deepseek.svg", w: 1058, h: 410 },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 9. Why iO Bonzai (per stakeholder)                                  */
+/* ------------------------------------------------------------------ */
+
+export const why = {
+  eyebrow: "Why iO Bonzai?",
+  title: "Built for every seat at the table",
+  lead: "AI decisions involve marketing, IT, legal and leadership. iO Bonzai gives each of them what they need.",
+  reasons: [
+    {
+      audience: "For IT & legal",
+      title: "Eliminate Shadow IT",
+      body: "Isolated AI tools increase security and compliance risk. iO Bonzai centralizes AI usage in one secure environment, giving IT and legal full visibility and control.",
+      image: "reasonShadowIt",
+    },
+    {
+      audience: "For every team",
+      title: "Close the AI Literacy Gap",
+      body: "Many teams are only using a fraction of what AI can offer. iO Bonzai provides safe workflows, standards, and guidance, reducing reputational risk across the organization.",
+      image: "reasonLiteracy",
+    },
+    {
+      audience: "For marketing",
+      title: "Ready-made AI for real marketing tasks",
+      body: "Ready-to-use AI agents for GEO, content operations, conversational search, campaigns and more. Built to accelerate marketing performance, without losing control.",
+      image: "reasonModels",
+    },
+    {
+      audience: "For leadership",
+      title: "Get better outcomes",
+      body: "When AI is safe and structured, results improve. iO Bonzai turns AI from a fragmented cost into a scalable driver of quality, efficiency and ROI.",
+      image: "reasonOutcomes",
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 10. Security                                                        */
+/* ------------------------------------------------------------------ */
+
+export const security = {
+  eyebrow: "Security & compliance",
+  title: "Designed for high security standards",
+  body: "Compliant with European data standards and designed for regulated environments. ISO-certified processes, GDPR alignment, and EU-hosted ensuring your data stays protected and is never used to train language models.",
+  badges: ["ISO 27001", "EU", "GDPR"],
+  points: [
+    { icon: "shield", title: "ISO 27001 certified", body: "ISO-certified processes for a platform designed for regulated environments." },
+    { icon: "eu", title: "EU-hosted", body: "Compliant with European data standards, so your data stays protected." },
+    { icon: "lock", title: "Never used to train models", body: "Customer data is never used to train language models." },
+    { icon: "check", title: "GDPR-by-design", body: "GDPR alignment built into the platform, backed by a data processing agreement." },
+    { icon: "eye", title: "Full visibility and control", body: "AI usage is centralized in one secure environment, visible to IT and legal." },
+    { icon: "scale", title: "Aligned with the EU AI Act", body: "Safe workflows, standards and guidance for responsible AI use." },
+  ],
+  dpa: { label: "Read the data processing agreement", href: "/bonzai-data-processing" },
+};
+
+/* ------------------------------------------------------------------ */
+/* 11. Platform + people (built by iO)                                 */
+/* ------------------------------------------------------------------ */
+
+export const builtByIo = {
+  eyebrow: "Platform + people",
+  statement: "Not a single AI app, but your organization’s AI infrastructure.",
+  columns: [
+    {
+      title: "Built by iO",
+      body: "iO Bonzai is part of iO and is developed by a dedicated product and engineering team within iO. The platform is continuously improved through ongoing R&D investments in AI, data integration, security, and automation.",
+    },
+    {
+      title: "Extended for your processes",
+      body: "On top of the Bonzai platform, iO develops custom AI agents and workflows tailored to specific business processes, with a strong focus on user and customer experience.",
+    },
+  ],
+  footnote: "Validated through real-world use cases across multiple industries.",
+};
+
+/* ------------------------------------------------------------------ */
+/* 12. FAQ                                                             */
+/* ------------------------------------------------------------------ */
+
+export const faq = {
+  eyebrow: "FAQ",
+  title: "Questions, answered",
+  items: [
+    {
+      q: "Who is iO Bonzai for?",
+      a: "iO Bonzai is built for organizations that want to use AI across their teams and systems in a controlled and secure way. It is designed for marketing, content, product and operations teams that work with multiple tools and large amounts of data and need one unified AI layer instead of isolated AI features in separate platforms.",
+    },
+    {
+      q: "What makes iO Bonzai stand out?",
+      a: "Bonzai is not a single AI app, but an organization’s AI infrastructure across systems like CMS, CRM, DAM and support tools. It brings integrations, governance, and orchestration together in one platform. Unlike embedded AI features in individual tools, Bonzai ensures consistency, security and scalability across the entire digital landscape.",
+    },
+    {
+      q: "How is this different from the AI features already in our tools?",
+      a: "AI features built into a single CMS or CRM only work inside that tool, with their own rules. iO Bonzai works as a unified layer across tools and channels, so content, automation and insights follow the same rules and quality standards everywhere.",
+    },
+    {
+      q: "Which AI models can we use?",
+      a: "iO Bonzai gives access to multiple leading language models in a controlled setup. Choose the model that fits your needs: ChatGPT, Gemini or Claude.",
+    },
+    {
+      q: "Is our data used to train AI models?",
+      a: "No. Customer data is never used to train models. iO Bonzai is EU-hosted and designed for regulated environments, with ISO-certified processes and GDPR alignment.",
+    },
+    {
+      q: "How does iO Bonzai handle security and compliance?",
+      a: "iO Bonzai centralizes AI usage in one secure environment, giving IT and legal full visibility and control. ISO 27001 certified. GDPR-by-design. Aligned with the EU AI Act. The specific rules for data processing are set out in our data processing agreement.",
+      link: { label: "Data processing agreement", href: "/bonzai-data-processing" },
+    },
+    {
+      q: "Who developed iO Bonzai?",
+      a: "iO Bonzai is part of iO and is developed by a dedicated product and engineering team within iO. The platform is continuously improved through ongoing R&D investments in AI, data integration, security, and automation. Validated through real-world use cases across multiple industries.",
+    },
+    {
+      q: "What about custom AI solutions?",
+      a: "On top of the Bonzai platform, iO develops custom AI agents and workflows tailored to specific business processes, with a strong focus on user and customer experience. This allows organizations to combine a stable AI foundation with use-case specific solutions for marketing, customer service and operations without duplicating integrations, data flows or governance for every new AI use case.",
+    },
+    {
+      q: "What happens in the demo?",
+      a: "A 30-minute conversation, with no commitment or technical setup required. We’ll show how teams use Bonzai to create, manage and scale content, campaigns and experiences, with a focus on the use cases that matter to you.",
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------ */
+/* 13. Final CTA + demo form                                           */
+/* ------------------------------------------------------------------ */
+
+export const finalCta = {
+  eyebrow: "Book your personal demo",
+  titleLines: ["All your AI.", "Unified, secure", "& ready to scale."],
+  lead: "Book your personal demo and explore how your organization can move faster with AI, without losing control over brand quality, cost or compliance.",
+  nextTitle: "What happens next",
+  next: [
+    { n: "1", title: "Tell us about your team", body: "Share a few details and the use cases you’re curious about." },
+    { n: "2", title: "We’ll be in touch", body: "Our team gets back to you to plan a moment that suits you." },
+    { n: "3", title: "Your 30-minute demo", body: "A walkthrough of the platform, tailored to your use cases. No obligation." },
+  ],
+  expect: [
+    "30-minute conversation",
+    "No commitment or technical setup required",
+    "AI agents for marketing teams",
+    "Built for security, governance and scale",
+    "Works with your existing tools and data",
+  ],
+  altContact: "Prefer to talk first?",
+};
+
+/* ------------------------------------------------------------------ */
+/* Forms                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Same fields as the live HubSpot demo form (portal 513128), so leads map 1:1 later. */
+export const demoForm = {
+  title: "Book your personal demo",
+  subtitle: "An introduction to the iO Bonzai platform",
+  fields: {
+    firstName: "First name",
+    lastName: "Last name",
+    email: "Work email",
+    country: "Country",
+    interests: "I’m interested in a demo about:",
+    message: "Your use case, challenge or question",
+  },
+  countries: ["Belgium", "Netherlands", "Denmark", "Sweden", "Other"],
+  interests: [
+    { value: "chat", label: "Bonzai Chat" },
+    { value: "geo", label: "GEO Tracker" },
+    { value: "search", label: "AI Search" },
+    { value: "cms", label: "CMS Integration" },
+    { value: "hubspot", label: "HubSpot Integration" },
+  ],
+  submit: "Book my demo",
+  sending: "Sending…",
+  privacy: "We use your details only to plan your demo. See our",
+  privacyLink: { label: "privacy policy", href: "/privacy-policy" },
+  success: {
+    title: "Thank you, we’ll be in touch soon.",
+    body: "Your demo request is in. Our team will contact you to plan your 30-minute walkthrough.",
+  },
+  error: "Something went wrong while sending. Please try again or call us directly.",
+  fallback: "Online booking is not connected yet. Call us and we’ll plan your demo right away:",
+};
+
+export type DemoInterest = (typeof demoForm.interests)[number]["value"];
+
+export const contactForm = {
+  title: "Get in touch",
+  lead: ["Questions about Bonzai, partnerships or press inquiries?", "Send us a message and our team will get back to you."],
+  fields: { firstName: "First name", lastName: "Last name", email: "Email", message: "Message" },
+  submit: "Send message",
+  sending: "Sending…",
+  success: { title: "Thank you, we’ll be in touch soon.", body: "Your message has been sent." },
+  error: "Something went wrong while sending. Please try again or call us directly.",
+  fallback: "Our contact form is not connected yet. Call us directly:",
+  demoNudge: { text: "Want to see the platform?", label: "Book a 30-minute demo", href: "/demo" },
+};
+
+/* ------------------------------------------------------------------ */
+/* /demo page                                                          */
+/* ------------------------------------------------------------------ */
+
+export const demoPage = {
+  metaTitle: "Book a personal demo",
+  metaDescription:
+    "Book a 30-minute demo of iO Bonzai. Explore secure, EU-hosted AI for your tools and workflows—without losing control over brand quality, cost or compliance.",
+  title: "See what iO Bonzai can do for you",
+  lead: "Book your personal demo and explore how your organization can move faster with AI, without losing control over brand quality, cost or compliance.",
+  expectTitle: "What can you expect?",
+  proofTitle: "Brands we help succeed with AI",
+};
+
+/* ------------------------------------------------------------------ */
+/* Footer                                                              */
+/* ------------------------------------------------------------------ */
+
+export const footer = {
+  tagline: "All your AI unified, secure & ready to scale",
+  legal: [
+    { label: "Terms & Conditions", href: "/terms-conditions" },
+    { label: "Privacy Policy", href: "/privacy-policy" },
+    { label: "Cookie Policy", href: "/cookie-policy" },
+    { label: "Data processing agreement", href: "/bonzai-data-processing" },
+  ],
+  copyright: "© 2026 iO Bonzai. All rights reserved.",
+  partOf: "Part of iO",
+};
+
+/* ------------------------------------------------------------------ */
+/* Legal pages (verbatim markdown in content/legal/*.md)               */
+/* ------------------------------------------------------------------ */
+
+export const legalPages = {
+  "privacy-policy": { title: "Privacy Policy", description: "How iO Bonzai processes personal data on the iO Bonzai website." },
+  "terms-conditions": { title: "Terms & Conditions", description: "The terms of use for the iO Bonzai website and services." },
+  "cookie-policy": { title: "Cookie Policy", description: "How the iO Bonzai website uses cookies and similar technologies." },
+  "bonzai-data-processing": {
+    title: "Data processing agreement",
+    description: "The data processing agreement that governs personal data processed through the iO Bonzai services.",
+  },
+} as const;
+
+export type LegalSlug = keyof typeof legalPages;

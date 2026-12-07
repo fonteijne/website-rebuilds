@@ -1,0 +1,90 @@
+import Image from "next/image";
+import Link from "next/link";
+import { hero } from "@/lib/content";
+import { images } from "@/lib/images";
+import Icon, { type IconName } from "@/components/ui/Icon";
+import Magnet from "@/components/fx/Magnet";
+import HeroMock from "@/components/fx/HeroMock";
+import HeroParallax from "@/components/fx/HeroParallax";
+
+/**
+ * Hero: clarity in five seconds (research-cro.md R1-R5).
+ * - H1 + lead + primary CTA are server-rendered and visible on first paint; the H1 only
+ *   gets the CSS `.hero-line` keyframe (never GSAP) so the LCP is not held back by hydration.
+ * - The bonsai visual is the brand image of iobonzai.com; it is the only `preload` image.
+ * - HeroMock (client) recreates the real Bonzai Chat UI and animates once.
+ */
+export default function Hero() {
+  return (
+    <section id="top" aria-labelledby="hero-title" className="relative overflow-hidden pt-28 sm:pt-32 lg:pt-36">
+      {/* Atmosphere: faint grid + cobalt glow (radial gradients, no blur filters). */}
+      <div aria-hidden className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[52rem] opacity-60" />
+      <div
+        aria-hidden
+        className="glow-cobalt pointer-events-none absolute -right-[20rem] top-[8rem] h-[44rem] w-[64rem] opacity-70 lg:-right-[8rem] lg:top-[2rem]"
+      />
+
+      <div className="container-x relative grid items-center gap-14 pb-16 sm:pb-20 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10 lg:pb-28">
+        <div className="relative z-10 max-w-2xl">
+          <p className="chip hero-fade mb-7 text-[0.8rem] text-sand/85">
+            <span aria-hidden className="size-1.5 rounded-full bg-cyan shadow-[0_0_0_4px_rgb(143_224_255/0.15)]" />
+            {hero.eyebrow}
+          </p>
+
+          <h1 id="hero-title" className="text-display text-balance">
+            {hero.titleLines.map((line) => (
+              <span key={line} className="hero-line text-gradient">
+                {line}
+              </span>
+            ))}
+          </h1>
+
+          <p className="text-lead hero-fade mt-7 max-w-xl text-pretty text-sand/80">{hero.lead}</p>
+
+          <div className="hero-fade mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Magnet className="w-full sm:w-auto">
+              <Link href={hero.primary.href} className="btn btn-primary w-full sm:w-auto">
+                <span>{hero.primary.label}</span>
+                <Icon name="arrow" className="btn-arrow size-[1.1em]" strokeWidth={2} />
+              </Link>
+            </Magnet>
+            <Link href={hero.secondary.href} className="btn btn-ghost w-full sm:w-auto">
+              <span>{hero.secondary.label}</span>
+              <Icon name="arrow-down" className="size-[1.05em] text-sky" strokeWidth={2} />
+            </Link>
+          </div>
+          <p className="hero-fade mt-4 text-sm text-sand/65">{hero.reassurance}</p>
+
+          <ul className="hero-fade mt-10 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-sand/10 pt-7 sm:flex sm:flex-wrap sm:gap-x-7">
+            {hero.trust.map((t) => (
+              <li key={t.label} className="flex items-center gap-2.5 text-sm text-sand/80">
+                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.04] text-sky ring-1 ring-sand/10">
+                  <Icon name={t.icon as IconName} className="size-[1.1rem]" />
+                </span>
+                {t.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Visual: brand bonsai behind the animated product mock. */}
+        <HeroParallax className="relative mx-auto w-full max-w-[34rem] lg:max-w-none">
+          <div data-parallax="tree" className="pointer-events-none absolute -inset-x-[18%] -top-[22%] bottom-[18%] sm:-top-[30%]">
+            <Image
+              src={images.heroBonzai}
+              alt=""
+              preload
+              fetchPriority="high"
+              quality={75}
+              sizes="(min-width: 1024px) 46vw, 110vw"
+              className="hero-fade h-full w-full object-contain opacity-90"
+            />
+          </div>
+          <div data-parallax="mock" className="relative mt-[38%] sm:mt-[30%] lg:mt-[26%]">
+            <HeroMock />
+          </div>
+        </HeroParallax>
+      </div>
+    </section>
+  );
+}
