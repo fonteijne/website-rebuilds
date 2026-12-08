@@ -2,7 +2,7 @@
 
 Rebuild of [iobonzai.com](https://www.iobonzai.com) as a high-converting B2B sales page: the same brand, copy and URLs, but mobile first, fast, accessible and with restrained GSAP motion. One goal on every screen: **Book my demo**.
 
-**Stack:** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · GSAP 3.15 (ScrollTrigger, SplitText, DrawSVG) via `@gsap/react` · Lenis smooth scroll on `gsap.ticker` · React Bits-derived components (adapted, in `components/fx/`) · Manrope via `next/font`.
+**Stack:** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · GSAP 3.15 (ScrollTrigger, SplitText loaded on demand, DrawSVG) via `@gsap/react` · Lenis smooth scroll on `gsap.ticker` · React Bits-derived components (adapted, in `components/fx/`) · Manrope via `next/font`.
 
 ```bash
 npm install
@@ -28,16 +28,16 @@ npm run analyze    # bundle analysis (Next 16 no longer prints sizes after build
 
 - `lib/content.ts`: **all copy** (hero, sections, FAQ, form labels, footer, legal page titles). Components contain no copy.
 - `lib/images.ts`: static image imports for `next/image` (dimensions + blur placeholders). Source files in `images/`.
-- `lib/gsap.ts`: registers the shared GSAP plugins (ScrollTrigger, DrawSVG), plus the shared `MQ` media queries for `gsap.matchMedia()`, `useIdleGSAP` (sets up below-the-fold ScrollTriggers in an idle callback, so hydration stays short) and `isDeepTarget()` (entrance animations skip the section a deep link or hash navigation points to). SplitText is home-only, so `SplitHeading` and `ScrollWords` register it themselves and it stays out of the chunk the other routes load.
-- `lib/inview.ts`: `observeOnce`, the IntersectionObserver used for one-shot reveals (Reveal, SplitHeading, CountUp, DrawIcons) instead of a ScrollTrigger per element.
+- `lib/gsap.ts`: registers the shared GSAP plugins (ScrollTrigger, DrawSVG for the form checkmarks), plus the shared `MQ` media queries for `gsap.matchMedia()`, `onIdle()` (deadline-aware idle callback) and `useIdleGSAP` (sets up below-the-fold animations in an idle callback, so hydration stays short), `isDeepTarget()` (entrance animations skip the section a deep link or hash navigation points to; `#main` doesn't count) and `loadSplitText()`: SplitText is loaded on demand (home only: `SplitHeading`, `ScrollWords`) as its own chunk, outside the hydration task, and is never fetched on other routes.
+- `lib/inview.ts`: `observeOnce`, the IntersectionObserver used for one-shot reveals (Reveal, SplitHeading, CountUp, DrawIcons; SiloDiagram has a local variant that also reads the entry) instead of a ScrollTrigger per element.
 - `lib/seo.ts`: `BASE_URL`, the `INDEXABLE` switch and `OG_IMAGE` (routes that set their own `openGraph` must repeat it).
 - `lib/mail.ts`: Resend REST call used by the form routes.
-- `components/providers/SmoothScroll.tsx`: Lenis driven by `gsap.ticker`, synced with ScrollTrigger; not started under `prefers-reduced-motion`; touch stays native. After a client-side route change it moves focus to the hash target or `<main>`, and it copies Next's router state onto history entries made by native fragment links (so Back/Forward keep working).
+- `components/providers/SmoothScroll.tsx`: Lenis driven by `gsap.ticker`, synced with ScrollTrigger; not started under `prefers-reduced-motion`; touch stays native. After a client-side route change it moves focus to the hash target or `<main>` (a temporary `tabindex`, removed on blur or the next pointer press, and no focus ring for that programmatic focus), and it copies Next's router state onto history entries made by native fragment links (so Back/Forward keep working). Page-height changes (FAQ, tabs, lazy images, form errors) trigger one debounced `ScrollTrigger.refresh()` in an idle period.
 - `components/sections/*`: one server component per page section, in page order (see below).
 - `components/fx/*`: small client components with the motion (adapted React Bits patterns: Reveal/ScrollReveal, SplitText heading, CountUp, Magnet, SpotlightCard, ScrollVelocity-style band), each with a reduced-motion branch.
-- `components/ui/*`: Button, Icon (inline SVG set), Logo (one SVG `<symbol>` in the layout via `LogoSprite`, every logo is a `<use>`), SectionHeading, `brand()` (keeps "iO" lower-case in upper-case labels), HomeLink/DemoCtaLink (on `/` section links are plain `#section` fragment links, so focus moves with the scroll and `/` never prefetches itself; on `/demo` the demo CTAs scroll to the form and don't prefetch `/demo`).
-- `components/layout/*`: Header (sticky, always-visible demo CTA, accessible mobile menu with focus trap and Esc; `inert` on the page behind it is set one frame after opening, to keep the tap responsive) and Footer.
-- `components/demo/*`: DemoForm and ContactForm on a shared `form-kit.tsx` (validation, honeypot, error summary announced to screen readers, result panel, phone fallback).
+- `components/ui/*`: Button, Icon (inline SVG set), Logo (one SVG `<symbol>` in the layout via `LogoSprite`, every logo is a `<use>`), SectionHeading, `brand()` (keeps "iO" lower-case in upper-case labels), HomeLink/DemoCtaLink/PageLink (on `/` section links are plain `#section` fragment links, so focus moves with the scroll; no link prefetches the page that is open; on routes other than `/` home is prefetched only on hover or keyboard focus, not when a link scrolls into view, which saved 55-60 KB per page view on `/demo` and `/get-in-touch`; on `/demo` the demo CTAs scroll to the form), Reassurance ("30-minute walkthrough · No obligation" as two items with a check that never break inside).
+- `components/layout/*`: Header (sticky, always-visible demo CTA, accessible mobile menu: a disclosure with a Tab trap, Esc, an opaque panel and `aria-hidden` on `<main>`/`<footer>` while open; not `inert`, because un-inerting ~1,800 elements cost 60-140 ms per tap on a throttled phone; menu section links close the menu first and navigate one frame later) and Footer.
+- `components/demo/*`: DemoForm and ContactForm on a shared `form-kit.tsx` (validation, honeypot, error summary announced to screen readers, result panel, phone fallback). Blur validation waits until a mouse/touch press has ended, so the first click on a pill or link after a mistyped field still lands; the error alert and the result panel scroll into view through Lenis.
 - `app/api/demo`, `app/api/contact`: form endpoints (server-side validation, origin check, minimum fill time).
 
 ## Page structure and why (sales-page research)
@@ -53,7 +53,7 @@ The section order follows the research done before the build (problem → soluti
 7. **Text band** + **demo band** (mid-page conversion point).
 8. **Model choice**: OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek.
 9. **Why iO Bonzai**: one card per stakeholder (IT & legal, every team, marketing, leadership): gen-AI purchases have buying groups of ~14 people.
-10. **Security**: ISO 27001, EU hosting, GDPR, no training on your data, with a link to the DPA.
+10. **Security**: ISO 27001, EU hosting, GDPR, no training on your data. The DPA link sits on the GDPR point and the sub-processors link (DPA Annex 2) on the EU-hosted point, so neither is read as proof for the ISO, training or AI Act claims (see open questions 3, 5 and 7).
 11. **Built by iO**: credibility of the parent company.
 12. **FAQ**: objection handling (also as `FAQPage` JSON-LD).
 13. **Final CTA with inline demo form** and "what happens next".
@@ -91,18 +91,42 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 
 ## Performance and accessibility
 
+**Measured** on the local production build (`next build && next start`), Lighthouse 13 mobile (simulated throttling), December 2026:
+
+| Route | Performance | FCP / LCP | TBT | CLS | Accessibility · Best practices |
+| --- | --- | --- | --- | --- | --- |
+| `/` (5 runs) | 93-96, median 95 | 1.1-1.2 s | 210-320 ms | 0 | 100 · 100 |
+| `/demo` (3 runs) | 93-98 | 0.9 s | 180-300 ms | 0 | 100 · 100 |
+| `/privacy-policy` | 99 | 0.9 s | 110 ms | 0 | 100 · 100 |
+
+SEO scores ~69 only because of the deliberate `noindex` (see above). Interactions measured at 4x CPU on a 390 px phone stay under 200 ms INP (menu open/close/link tap, platform tabs, FAQ, form). Verify again on the Vercel production URL after go-live.
+
+**Motion**
 - Hero H1 animates with CSS only (not blocked by JS) and the hero image is the only preloaded image; everything else is lazy.
-- Motion uses only `transform`/`opacity` (plus DrawSVG), one ticker (GSAP drives Lenis), one-shot reveals on an IntersectionObserver (staggered per frame, like `ScrollTrigger.batch`), and ScrollTriggers created in an idle callback; scrubbed effects only on desktop.
-- `prefers-reduced-motion`: Lenis off, all content visible and static.
-- Without JavaScript all content stays visible (`.js` class gate on reveal styles). If JS loads but the app hasn't hydrated after 4 s, the gate is removed again, and deep links (`/#faq`) show their section without an entrance.
-- Landmarks, skip link, one `h1`, one `h2` per section, WAI-ARIA tabs (named by `aria-label`, the tagline is the description), native `<details>` FAQ, focus trap + Esc in the mobile menu, form errors announced via `aria-live`, focus moved to the new content after a route change.
+- Motion uses only `transform`/`opacity`, one ticker (GSAP drives Lenis), one-shot reveals on an IntersectionObserver (staggered per frame, like `ScrollTrigger.batch`), and below-the-fold setup in idle callbacks. Scroll-scrubbed effects are few and cheap: the hero parallax (desktop, fine pointer), the how-it-works step track, the text band (`xPercent` per row) and the built-by-iO sentence (opacity per word).
+- "From AI silos to one AI layer" (`SiloDiagram`): built in an idle period well before it scrolls into view, then plays once (about 2 s) at every width; a stage that is already above the viewport (deep link) shows the end state. Nothing is measured: connector lines tween their end points in viewBox units, so resizing never leaves lines short. The scrubbed desktop version was dropped: it cost 50%+ long frames while scrolling through the section on a throttled CPU (now ~13%).
+- The stats count up only after their card has faded in; the counter is its own relayout boundary, so a frame of counting relayouts 2-6 elements instead of the whole page.
+- Security icons (`DrawIcons`) and the check marks draw with `pathLength="1"` + `stroke-dashoffset` instead of measuring paths.
+- Platform tabs park inactive panels with CSS and refresh ScrollTrigger only after the switch.
 - Auto-playing motion stops within 5 s (hero intro, floating orbs), WCAG 2.2.2.
+
+**Reduced motion and no JS**
+- `prefers-reduced-motion`: Lenis off, all content visible and static; the hero product mock shows its end state from the first paint (CSS); the silo diagram toggle jumps between states and nothing is built until it is used.
+- Without JavaScript all content stays visible (`.js` class gate on reveal styles). If JS loads but the app hasn't hydrated after 4 s, the gate is removed again, and deep links (`/#faq`) show their section without an entrance (the `:target` shortcut applies only before hydration).
+
+**Accessibility**
+- Landmarks, skip link, one `h1`, one `h2` per section, WAI-ARIA tabs (tabs named by their visible content; the panel is labelled by the short name), native `<details>` FAQ, focus trap + Esc in the mobile menu, form errors announced via `aria-live`, focus moved to the new content after a route change.
+
+**Deliberately not done**
+- `content-visibility: auto` on below-the-fold sections: it changes section heights until they render, which moves ScrollTrigger and anchor positions; the gain did not outweigh that.
+- Lighthouse reports the header CTA as the LCP element, because the hero lines fade in from `opacity: 0` (CSS). FCP = LCP ≈ 1.1 s, so this costs nothing in practice.
+- The legal pages still load the GSAP chunk (~47 KB gzip), because Lenis runs on `gsap.ticker` site-wide; they score 99 anyway.
 
 ## Open questions for iO (before go-live)
 
 1. Real metrics, testimonials (name, role, company, photo, permission) and at least one case study. The page has none on purpose until they exist.
 2. Permission to show the client logos (Port of Antwerp, Essent, Miele, Sibelga, BIV, Plopsa).
-3. ISO 27001: certificate holder and scope (does it cover the Bonzai platform?). The DPA only says processes are "in accordance with" / "in line with" ISO 27001; the live site says "certified". Until confirmed, the FAQ doesn't put these claims next to the DPA link. **Go-live blocker** together with 5 and 7.
+3. ISO 27001: certificate holder and scope (does it cover the Bonzai platform?). The DPA only says processes are "in accordance with" / "in line with" ISO 27001; the live site says "certified". Until confirmed, the FAQ and the Security section keep these claims away from the DPA links (in Security the links sit on the GDPR and EU-hosted points). **Go-live blocker** together with 5 and 7.
 4. Hosting: the DPA (Annex 2) names Azure OpenAI, AWS Bedrock and Google Cloud in the EU, Ireland and Luxembourg; the FAQ now says so and links to it. Still open: which provider/region per customer, and retention.
 5. "Never used to train models": the mechanism per model provider. No legal page says this yet; the terms ("Tools" and "Intellectual Property") refer to "this document" on ownership, training and commercial use of the underlying tools, but that document isn't published. Please share or link it.
 6. Model list: the copy names ChatGPT, Gemini and Claude; the logos also show Mistral and DeepSeek. Which are offered?
