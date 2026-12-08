@@ -8,6 +8,7 @@ import {
   Field,
   FieldError,
   FormAlert,
+  FormLiveRegion,
   Honeypot,
   PhoneCta,
   ResultPanel,
@@ -274,9 +275,7 @@ export default function DemoForm({ id, headingId }: Props = {}) {
           </p>
         </div>
 
-        <p className="sr-only" aria-live="polite">
-          {sending ? demoForm.sending : ""}
-        </p>
+        <FormLiveRegion message={sending ? demoForm.sending : form.announce} />
       </div>
     </form>
   );

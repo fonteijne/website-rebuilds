@@ -21,6 +21,12 @@ import Icon from "@/components/ui/Icon";
 
 const monogram: Record<string, string> = { openai: "O", google: "G", anthropic: "A" };
 
+/**
+ * Where the model list is shown: the same (rem-based) breakpoints as its classes
+ * `hidden sm:block lg:hidden xl:block`. Between lg and xl the mock is too narrow for it.
+ */
+const PICKER_MQ = "(width >= 40rem) and (width < 64rem), (width >= 80rem)";
+
 function ModelIcon({ icon }: { icon: string }) {
   if (icon === "bonzai") return <Logo variant="mark" className="size-5 text-sand" />;
   if (icon === "feather")
@@ -49,14 +55,21 @@ export default function HeroMock() {
       if (!el) return;
       const q = gsap.utils.selector(el);
       const mm = gsap.matchMedia();
+      // Set when the intro has finished, so a rebuild (e.g. rotating a phone across a breakpoint)
+      // shows the end state instead of replaying the whole sequence.
+      let played = false;
 
-      mm.add({ reduce: MQ.reduce, motion: MQ.motion }, (ctx) => {
-        const { reduce } = ctx.conditions as { reduce: boolean };
+      // `picker` is a condition so the timeline is rebuilt when the model list appears or
+      // disappears: its steps and offsets depend on that layout.
+      mm.add({ reduce: MQ.reduce, motion: MQ.motion, picker: PICKER_MQ }, (ctx) => {
+        const { reduce, picker } = ctx.conditions as { reduce: boolean; picker: boolean };
         const highlight = q("[data-highlight]")[0] as HTMLElement | undefined;
         const items = q("[data-model]") as HTMLElement[];
-        // The picker is hidden on small screens (display: none → offsetParent null).
-        const pickerVisible = !!items[0]?.offsetParent;
+        const pickerVisible = picker && !!highlight;
         const offsetOf = (i: number) => (items[i] && items[0] ? items[i].offsetTop - items[0].offsetTop : 0);
+        const setActive = (index: number) => items.forEach((m, i) => m.toggleAttribute("data-active", i === index));
+        // mm.revert() undoes GSAP's inline styles but not attributes: go back to the SSR state.
+        const reset = () => setActive(0);
 
         const final = () => {
           gsap.set(q("[data-placeholder]"), { autoAlpha: 0 });
@@ -64,32 +77,38 @@ export default function HeroMock() {
           gsap.set(q("[data-late]"), { autoAlpha: 1, y: 0, scale: 1 });
           gsap.set(q("[data-line]"), { scaleX: 1 });
           gsap.set(q("[data-cursor]"), { autoAlpha: 0 });
-          if (highlight) gsap.set(highlight, { y: offsetOf(pickIndex) });
-          q("[data-model]").forEach((m, i) => m.toggleAttribute("data-active", i === pickIndex));
+          if (pickerVisible && highlight) gsap.set(highlight, { y: offsetOf(pickIndex) });
+          setActive(pickIndex);
         };
 
-        if (reduce) {
+        if (reduce || played) {
           final();
-          return;
+          return reset;
         }
 
         gsap.set(q("[data-late]"), { autoAlpha: 0, y: 10 });
         gsap.set(q("[data-char]"), { autoAlpha: 0 });
         gsap.set(q("[data-line]"), { scaleX: 0, transformOrigin: "left center" });
 
-        const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.out" } });
-        // 1. cursor glides over the model list, highlight follows (desktop/tablet picker only)
+        const tl = gsap.timeline({
+          paused: true,
+          defaults: { ease: "power3.out" },
+          onComplete: () => {
+            played = true;
+          },
+        });
+        // 1. cursor glides over the model list, highlight follows (where the picker is shown)
         if (pickerVisible && highlight) {
           tl.fromTo(q("[data-cursor]"), { autoAlpha: 0, x: 40, y: 10 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.6 }, 0.4);
           for (let i = 1; i <= pickIndex; i++) {
             tl.to(highlight, { y: offsetOf(i), duration: 0.32, ease: "power2.inOut" }, ">+0.12");
             tl.to(q("[data-cursor]"), { y: offsetOf(i), duration: 0.32, ease: "power2.inOut" }, "<");
           }
-          tl.add(() => items.forEach((m, i) => m.toggleAttribute("data-active", i === pickIndex)));
+          tl.add(() => setActive(pickIndex));
           tl.to(q("[data-check]"), { scale: 1.25, duration: 0.15, yoyo: true, repeat: 1 }, "<");
           tl.to(q("[data-cursor]"), { autoAlpha: 0, duration: 0.3 }, ">+0.2");
         } else {
-          tl.add(() => items.forEach((m, i) => m.toggleAttribute("data-active", i === pickIndex)), 0.3);
+          tl.add(() => setActive(pickIndex), 0.3);
         }
         // 2. prompt types in
         tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.2 }, ">");
@@ -110,6 +129,7 @@ export default function HeroMock() {
         return () => {
           st.kill();
           tl.kill();
+          reset();
         };
       });
 
@@ -123,14 +143,17 @@ export default function HeroMock() {
       <div className="card-night relative overflow-hidden rounded-[1.75rem] p-3 shadow-[0_40px_120px_-30px_rgb(0_0_210/0.65)] sm:p-4">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_80%_0%,rgb(0_0_210/0.28),transparent_60%)]" />
 
-        <div className="relative grid gap-3 sm:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)] sm:gap-4">
+        {/* lg → xl: the hero column is too narrow for two columns (model names truncated, greeting
+            wrapped), so the mock uses its compact single-column layout there, as on phones. */}
+        <div className="relative grid gap-3 sm:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)] sm:gap-4 lg:grid-cols-1 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.25fr)]">
           {/* Left: brand pill + model picker */}
           <div className="flex flex-col gap-3">
             <div className="flex w-fit items-center gap-2 rounded-xl bg-night/80 px-3 py-2 ring-1 ring-sand/10">
               <Logo variant="mark" className="size-5 text-sand" />
               <span className="text-sm font-bold text-sand">{mock.brand}</span>
             </div>
-            <div className="relative hidden rounded-2xl bg-white/[0.045] p-2 ring-1 ring-sand/10 sm:block">
+            {/* Visibility must match PICKER_MQ. */}
+            <div className="relative hidden rounded-2xl bg-white/[0.045] p-2 ring-1 ring-sand/10 sm:block lg:hidden xl:block">
               <p className="px-2 pb-2 pt-1 text-xs text-sand/40">{mock.searchPlaceholder}</p>
               <ul className="relative">
                 <span
@@ -174,8 +197,8 @@ export default function HeroMock() {
                 <span className="text-xl font-bold tracking-tight text-white sm:text-2xl">{mock.greeting}</span>
               </div>
               <p className="mt-1 text-xs text-sand/60">{mock.greetingSub}</p>
-              {/* Small screens: the picker collapses into the selected-model chip. */}
-              <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-night/80 px-3 py-1.5 text-[0.7rem] font-bold text-sand ring-1 ring-sand/15 sm:hidden">
+              {/* Phones and lg → xl: the picker collapses into the selected-model chip. */}
+              <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-night/80 px-3 py-1.5 text-[0.7rem] font-bold text-sand ring-1 ring-sand/15 sm:hidden lg:inline-flex xl:hidden">
                 <ModelIcon icon={mock.models[pickIndex].icon} />
                 {mock.models[pickIndex].label}
               </span>

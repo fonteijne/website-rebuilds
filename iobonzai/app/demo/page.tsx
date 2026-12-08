@@ -4,18 +4,22 @@ import DemoForm from "@/components/demo/DemoForm";
 import Reveal from "@/components/fx/Reveal";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import { clients, cta, demoForm, demoPage, finalCta, hero, site } from "@/lib/content";
+import { OG_IMAGE } from "@/lib/seo";
 
 const ogTitle = `${demoPage.metaTitle} | ${site.name}`;
 
 /** Optical logo sizing: equal visual area, so square marks don't look tiny next to wide wordmarks. */
 const logoHeight = (w: number, h: number) => Math.min(44, Math.round(Math.sqrt(2640 / (w / h))));
 
+/** Only the brands the live /demo names under proofTitle, in that order. */
+const proofLogos = demoPage.proofLogos.flatMap((name) => clients.logos.filter((logo) => logo.name === name));
+
 export const metadata: Metadata = {
   title: demoPage.metaTitle,
   description: demoPage.metaDescription,
   alternates: { canonical: "/demo" },
-  // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields.
-  // No `images`: the root opengraph-image.jpg keeps applying.
+  // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields,
+  // including the image: overriding them drops the inherited file-based opengraph-image.
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -23,8 +27,15 @@ export const metadata: Metadata = {
     url: "/demo",
     title: ogTitle,
     description: demoPage.metaDescription,
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description: demoPage.metaDescription },
+  twitter: {
+    card: "summary_large_image",
+    site: "@io_digital",
+    title: ogTitle,
+    description: demoPage.metaDescription,
+    images: [OG_IMAGE],
+  },
 };
 
 /**
@@ -69,12 +80,16 @@ export default function DemoPage() {
                   aria-hidden="true"
                   className="glow-cobalt pointer-events-none absolute -inset-x-10 -top-20 bottom-1/3 -z-10 opacity-60 sm:-inset-x-20"
                 />
-                <div className="card-night p-6 sm:p-8">
+                {/* #demo-card: in-page target of the header/footer demo CTAs on /demo (they focus the
+                    heading, not an input, so no mobile keyboard pops up). html's scroll-padding-top
+                    (globals.css, also read by Lenis) keeps it below the fixed header: no scroll-margin here. */}
+                <div id="demo-card" className="card-night p-6 sm:p-8">
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-sky/70 to-transparent"
                   />
-                  <h2 id="demo-form-title" className="text-h3 text-gradient text-balance">
+                  {/* tabIndex -1: focus target only (not in the tab order); no ring on a heading. */}
+                  <h2 id="demo-form-title" tabIndex={-1} className="text-h3 text-gradient text-balance focus:outline-none">
                     {demoForm.title}
                   </h2>
                   <p className="mt-2 text-sand/70">{demoForm.subtitle}</p>
@@ -121,25 +136,32 @@ export default function DemoPage() {
                 {demoPage.proofTitle}
               </h2>
               <ul className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-                {clients.logos.map((logo) => (
-                  <li
-                    key={logo.name}
-                    data-reveal-item
-                    className="grid h-18 place-items-center rounded-2xl border border-sand/10 bg-white/[0.025] px-3 sm:h-20 sm:px-5"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element -- tiny SVG, no optimisation needed */}
-                    <img
-                      src={`/img/logos/${logo.file}`}
-                      alt={logo.name}
-                      width={logo.w}
-                      height={logo.h}
-                      loading="lazy"
-                      decoding="async"
-                      style={{ "--logo-h": `${logoHeight(logo.w, logo.h)}px` } as CSSProperties}
-                      className="h-[calc(var(--logo-h)*0.78)] w-auto max-w-full object-contain opacity-80 sm:h-(--logo-h)"
-                    />
-                  </li>
-                ))}
+                {proofLogos.map((logo) => {
+                  // `scale` (content.ts) corrects marks with small type or internal padding, as on the home page.
+                  const height = Math.round(logoHeight(logo.w, logo.h) * logo.scale);
+                  const width = Math.round((height * logo.w) / logo.h);
+                  return (
+                    <li
+                      key={logo.name}
+                      data-reveal-item
+                      className="grid h-18 place-items-center rounded-2xl border border-sand/10 bg-white/[0.025] px-3 sm:h-20 sm:px-5"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- tiny SVG, no optimisation needed */}
+                      <img
+                        src={`/img/logos/${logo.file}`}
+                        alt={logo.name}
+                        width={width}
+                        height={height}
+                        loading="lazy"
+                        decoding="async"
+                        // Width drives the size (78% below sm); max-w-full + h-auto shrink it in a narrow
+                        // cell (390px, or the lg column) without distortion or overflow.
+                        style={{ "--logo-w": `${width}px` } as CSSProperties}
+                        className="h-auto w-[calc(var(--logo-w)*0.78)] max-w-full opacity-80 sm:w-(--logo-w)"
+                      />
+                    </li>
+                  );
+                })}
               </ul>
             </Reveal>
 

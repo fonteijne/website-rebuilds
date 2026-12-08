@@ -14,7 +14,8 @@
  * - Drivers: desktop (MQ.desktop + motion) scrubs with scroll (scrub 0.6, no pin); smaller screens
  *   play it once when half of the stage is in view. The segmented toggle tweens the playhead with
  *   tl.tweenTo(); its first use kills the scroll driver for the rest of the session, so the user
- *   stays in control. Reduced motion: the toggle jumps instantly (progress 0/1).
+ *   stays in control. Reduced motion: the toggle jumps instantly (progress 0/1). Deep link into the
+ *   section (`:target`): the finished picture, no scroll driver (the toggle still animates).
  * - Positions are % of the stage. Each chip sits in a full-stage "track" layer that moves with
  *   xPercent/yPercent, i.e. percent of the stage: resize-safe, no measuring, transform only.
  *   Elements GSAP transforms never carry Tailwind translate/rotate classes (GSAP would bake those
@@ -26,6 +27,7 @@
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Icon from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
+import { brand } from "@/components/ui/BrandText";
 import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
 
 type Pt = readonly [x: number, y: number];
@@ -238,9 +240,12 @@ export default function SiloDiagram({
         const tl = buildTimeline(q, wide ? WIDE : COMPACT, wide, () => sync(tl.progress()));
         tlRef.current = tl;
         reducedRef.current = reduce;
+        // Deep link into this section (#problem): the stage is already visible (globals.css), so
+        // don't rewind it to BEFORE for an entrance; the toggle still plays the story.
+        const targeted = !!(el.closest(":target") || el.querySelector(":target"));
 
-        if (reduce || choiceRef.current !== null) {
-          // Reduced motion: the finished picture (or the user's pick). No scroll drivers.
+        if (reduce || targeted || choiceRef.current !== null) {
+          // Reduced motion or deep link: the finished picture (or the user's pick). No scroll drivers.
           tl.progress(choiceRef.current ?? 1);
         } else if (desktop) {
           triggerRef.current = ScrollTrigger.create({
@@ -329,6 +334,9 @@ export default function SiloDiagram({
               data-indicator-on
               className="absolute inset-0 rounded-full bg-cobalt shadow-[0_8px_28px_-10px_rgb(0_0_210/0.95)]"
             />
+            {/* Non-colour boundary on top of both layers, so before and after both reach ≥ 3:1 on the
+                track (cobalt alone is ~1.8:1, the sand base ~1.6:1; WCAG 1.4.11). Static, no animation. */}
+            <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-white/60" />
           </span>
           <ToggleButton pressed={!after} onClick={() => show(0)}>
             {beforeLabel}
@@ -485,7 +493,8 @@ function LegendList({
           aria-hidden
           className={`size-1.5 rounded-full ${before ? "bg-blush" : "bg-cyan shadow-[0_0_0_4px_rgb(143_224_255/0.14)]"}`}
         />
-        {label}
+        {/* Uppercase label: brand() keeps "iO" lower-case and "iO Bonzai" on one line. */}
+        <span>{brand(label)}</span>
       </h4>
       <ul className="mt-4 space-y-3">
         {points.map((point) => (

@@ -5,6 +5,7 @@ import { contactForm, demoForm } from "@/lib/content";
 import {
   Field,
   FormAlert,
+  FormLiveRegion,
   Honeypot,
   PhoneCta,
   ResultPanel,
@@ -130,9 +131,7 @@ export default function ContactForm({ id, headingId, resultHeadingAs = "h2" }: P
           </p>
         </div>
 
-        <p className="sr-only" aria-live="polite">
-          {sending ? contactForm.sending : ""}
-        </p>
+        <FormLiveRegion message={sending ? contactForm.sending : form.announce} />
       </div>
     </form>
   );

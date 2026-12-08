@@ -2,6 +2,8 @@ import Link from "next/link";
 import { cta, footer, nav, site } from "@/lib/content";
 import Logo from "@/components/ui/Logo";
 import Icon from "@/components/ui/Icon";
+import HomeLink from "@/components/ui/HomeLink";
+import DemoCtaLink from "@/components/ui/DemoCtaLink";
 
 export default function Footer() {
   return (
@@ -10,14 +12,15 @@ export default function Footer() {
       <div className="container-x relative py-16 lg:py-20">
         <div className="grid gap-12 lg:grid-cols-[1.3fr_1fr_1fr]">
           <div>
-            <Link href="/" aria-label={`${site.name} home`} className="inline-flex text-white">
+            <HomeLink href="/" aria-label={`${site.name} home`} className="inline-flex text-white">
               <Logo className="h-14 w-auto" />
-            </Link>
+            </HomeLink>
             <p className="text-h3 text-gradient mt-6 max-w-sm">{footer.tagline}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={cta.primary.href} className="btn btn-primary btn-sm">
+              {/* The footer's one demo CTA; on /demo it scrolls to the form card instead. */}
+              <DemoCtaLink href={cta.primary.href} className="btn btn-primary btn-sm">
                 {cta.primary.label}
-              </Link>
+              </DemoCtaLink>
               <Link href={cta.contact.href} className="btn btn-ghost btn-sm">
                 {cta.contact.label}
               </Link>
@@ -29,16 +32,11 @@ export default function Footer() {
             <ul className="mt-5 space-y-3 text-sand/75">
               {nav.map((item) => (
                 <li key={item.href}>
-                  <Link href={item.href} className="transition-colors hover:text-white">
+                  <HomeLink href={item.href} className="transition-colors hover:text-white">
                     {item.label}
-                  </Link>
+                  </HomeLink>
                 </li>
               ))}
-              <li>
-                <Link href={cta.primary.href} className="transition-colors hover:text-white">
-                  Book a demo
-                </Link>
-              </li>
             </ul>
           </nav>
 
@@ -78,7 +76,8 @@ export default function Footer() {
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             {footer.legal.map((l) => (
               <li key={l.href}>
-                <Link href={l.href} className="transition-colors hover:text-white">
+                {/* No viewport prefetch: low-value pages, fetched as the visitor scrolls past the footer. */}
+                <Link href={l.href} prefetch={false} className="transition-colors hover:text-white">
                   {l.label}
                 </Link>
               </li>

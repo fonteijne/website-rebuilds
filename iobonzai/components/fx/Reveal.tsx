@@ -39,7 +39,7 @@ export default function Reveal({ as: Tag = "div", children, className, id, y = 3
       const targets: HTMLElement[] = items.length ? items : [root];
 
       // Reduced motion, or a deep link into this block (#id): show it as is, no entrance.
-      if (prefersReducedMotion() || root.closest(":target")) {
+      if (prefersReducedMotion() || root.closest(":target") || root.querySelector(":target")) {
         gsap.set([root, ...items], { opacity: 1 });
         return;
       }

@@ -362,7 +362,8 @@
 }
 /* Deep links (#section): the target shows immediately; Reveal/SplitHeading skip it too. */
 .js :target :is([data-reveal], [data-reveal-item], [data-split]),
-.js :is([data-reveal], [data-reveal-item], [data-split]):target {
+.js :is([data-reveal], [data-reveal-item], [data-split]):target,
+.js :is([data-reveal], [data-reveal-item]):has(:target) {
   opacity: 1;
 }
 

@@ -74,7 +74,8 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
       mm.add({ motion: MQ.motion, reduce: MQ.reduce, small: MQ.small }, (ctx) => {
         const { reduce, small } = ctx.conditions as { reduce: boolean; small: boolean };
         gsap.set(el, { autoAlpha: 1 });
-        if (reduce) return;
+        // Reduced motion, or a deep link (#platform): already on screen (globals.css), no entrance.
+        if (reduce || el.closest(":target") || el.querySelector(":target")) return;
         // opacity (not autoAlpha): the tab buttons stay focusable before they scroll into view.
         gsap.from(el.querySelectorAll("[data-tab-btn], [data-tab-stage]"), {
           opacity: 0,
@@ -207,10 +208,11 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
                 isSelected ? "text-white" : "text-sand/70 hover:text-sand"
               }`}
             >
-              {/* Selected surface: solid cobalt pill (mobile) / card-cobalt (lg); fades, never re-paints a gradient. */}
+              {/* Selected surface: solid cobalt pill (mobile) / card-cobalt (lg); fades, never re-paints a gradient.
+                  The white ring is the non-colour cue: cobalt on the track alone is ~1.8:1 (WCAG 1.4.11 needs 3:1). */}
               <span
                 aria-hidden
-                className={`pointer-events-none absolute inset-0 rounded-full bg-cobalt shadow-[0_8px_28px_-10px_rgb(0_0_210/0.9)] transition-opacity duration-300 lg:hidden ${
+                className={`pointer-events-none absolute inset-0 rounded-full bg-cobalt shadow-[0_8px_28px_-10px_rgb(0_0_210/0.9)] ring-1 ring-inset ring-white/60 transition-opacity duration-300 lg:hidden ${
                   isSelected ? "opacity-100" : "opacity-0"
                 }`}
               />

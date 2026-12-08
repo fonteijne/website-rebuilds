@@ -3,6 +3,7 @@ import ContactForm from "@/components/demo/ContactForm";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import { contactForm, cta, site } from "@/lib/content";
+import { OG_IMAGE } from "@/lib/seo";
 
 /** Same sentence as the visible lead. */
 const description = contactForm.lead.join(" ");
@@ -12,8 +13,8 @@ export const metadata: Metadata = {
   title: contactForm.title,
   description,
   alternates: { canonical: "/get-in-touch" },
-  // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields.
-  // No `images`: the root opengraph-image.jpg keeps applying.
+  // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields,
+  // including the image: overriding them drops the inherited file-based opengraph-image.
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -21,8 +22,9 @@ export const metadata: Metadata = {
     url: "/get-in-touch",
     title: ogTitle,
     description,
+    images: [OG_IMAGE],
   },
-  twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description },
+  twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description, images: [OG_IMAGE] },
 };
 
 /**

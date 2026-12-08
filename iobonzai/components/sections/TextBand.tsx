@@ -15,10 +15,15 @@ const COPIES = 2;
 
 /**
  * Row 1: ghost type as a faint fill. A text stroke showed the variable font's overlapping
- * glyph contours (a box inside the "e", seams in n/b/a/d).
+ * glyph contours (a box inside the "e", seams in n/b/a/d). The fill is a clipped background,
+ * like the gradient row: the band is aria-hidden decoration (exempt from WCAG 1.4.3), and a
+ * plain low-alpha `color` made contrast checkers flag it.
  */
 const OUTLINE: CSSProperties = {
-  color: "rgb(235 232 227 / 0.08)",
+  color: "transparent",
+  backgroundImage: "linear-gradient(rgb(235 232 227 / 0.08), rgb(235 232 227 / 0.08))",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
 };
 
 /** Small four-point star, cobalt to cyan (clip-path on a gradient: no font glyph needed). */

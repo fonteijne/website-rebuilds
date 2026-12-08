@@ -24,25 +24,14 @@ const LAYOUT = [
 ] as const;
 
 /**
- * Focal point (object-position) of each portrait illustration inside the landscape 16:10 crop,
- * measured from the source files: the orchestration bar's top, the Bonzai tile in the dot grid,
- * the shield hub, and the tangle of lines running into the chip.
- */
-const FOCUS: Partial<Record<ImageKey, string>> = {
-  reasonShadowIt: "50% 10%",
-  reasonLiteracy: "50% 12%",
-  reasonModels: "50% 38%",
-  reasonOutcomes: "50% 62%",
-};
-
-/**
  * Why iO Bonzai: one card per stakeholder (IT & legal, every team, marketing, leadership),
  * because B2B AI purchases are made by a buying group (research-cro.md §6).
  * - Bento grid: 1 column on phones, 2×2 from md, 3/2 · 2/3 spans on lg.
  * - SpotlightCard: pointer-following glow on fine pointers only; plain card on touch/reduced motion.
  * - Reveal staggers the cards in (ScrollTrigger.batch, once).
  * - Illustrations are decorative (the text carries the meaning): alt="", aria-hidden, lazy,
- *   masked so they fade into the card.
+ *   masked so they fade into the card. The sources are portrait with labels and logos up to
+ *   their edges, so they are contained (never cropped) in a 4:3 box, with a soft edge mask.
  * Server component.
  */
 export default function Why() {
@@ -85,7 +74,7 @@ export default function Why() {
 
                 <div
                   aria-hidden
-                  className={`relative mt-auto aspect-[16/10] max-h-80 w-full ${
+                  className={`relative mt-auto aspect-[4/3] max-h-80 w-full ${
                     wide ? "lg:mt-0 lg:aspect-auto lg:max-h-none lg:min-h-[22rem] lg:w-auto lg:flex-1" : ""
                   }`}
                 >
@@ -95,9 +84,10 @@ export default function Why() {
                       wide ? "lg:top-1/2 lg:w-[170%]" : ""
                     }`}
                   />
+                  {/* Soft edges only (10–15%): a wider fade hid the outer system labels and model logos. */}
                   <div
-                    className={`absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_34%,#000_84%,transparent)] ${
-                      wide ? "lg:[mask-image:linear-gradient(to_right,transparent,#000_36%,#000_82%,transparent)]" : ""
+                    className={`absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_14%,#000_86%,transparent)] ${
+                      wide ? "lg:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]" : ""
                     }`}
                   >
                     <Image
@@ -107,8 +97,9 @@ export default function Why() {
                       sizes="(min-width: 1024px) 36vw, (min-width: 768px) 50vw, 100vw"
                       quality={75}
                       placeholder="blur"
-                      className="object-cover transition-transform duration-[1200ms] ease-[var(--ease-out-expo)] motion-safe:group-hover:scale-[1.04]"
-                      style={{ objectPosition: FOCUS[key] ?? "50% 50%" }}
+                      className="transition-transform duration-[1200ms] ease-[var(--ease-out-expo)] motion-safe:group-hover:scale-[1.04]"
+                      // Inline (not a class), so next/image sizes the blur placeholder the same way.
+                      style={{ objectFit: "contain" }}
                     />
                   </div>
                 </div>

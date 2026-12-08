@@ -28,10 +28,13 @@ export function validateValue(value: string, rule: Rule, label: string): string 
 const timeoutSignal = (ms: number) =>
   typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(ms) : undefined;
 
-/** Inputs: 16px text (no iOS zoom), 48px+ high, dark fill, sky focus ring, red border when invalid. */
+/**
+ * Inputs: 16px text (no iOS zoom), 48px+ high, dark fill, sky focus ring, red border when invalid.
+ * Border at sand/40 keeps the field boundary ≥ 3:1 against the night card (WCAG 1.4.11).
+ */
 export const inputClass =
-  "block w-full min-h-12 rounded-xl border border-sand/15 bg-white/[0.04] px-4 py-3 text-base leading-normal text-sand " +
-  "placeholder:text-sand/40 transition-[border-color,background-color] duration-200 hover:border-sand/30 " +
+  "block w-full min-h-12 rounded-xl border border-sand/40 bg-white/[0.04] px-4 py-3 text-base leading-normal text-sand " +
+  "placeholder:text-sand/40 transition-[border-color,background-color] duration-200 hover:border-sand/60 " +
   "focus:border-sky/80 focus:bg-white/[0.06] focus:ring-2 focus:ring-sky/45 focus-visible:outline-none " +
   "aria-[invalid=true]:border-red-300/70 aria-[invalid=true]:focus:ring-red-300/35 sm:min-h-13";
 
@@ -62,6 +65,8 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
   );
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [status, setStatus] = useState<Status>("idle");
+  /** Text for the form's sr-only live region after a failed submit (see FormLiveRegion). */
+  const [announce, setAnnounce] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
   const started = useRef(0);
   const sending = useRef(false);
@@ -76,6 +81,27 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
   const focusFirst = (names: string[]) => {
     const first = (opts.order ?? opts.fields).find((n) => names.includes(n));
     if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  };
+
+  /**
+   * Announce a failed submit: the field errors in DOM order, read out by the live region.
+   * Needed when focus can't move (Enter in the already-focused invalid field announces nothing).
+   * The generic server message gets its field label, so it isn't ambiguous out of context.
+   * Live regions ignore an identical update, so a repeated identical failure toggles a trailing
+   * no-break space to make screen readers read it again.
+   */
+  const announceErrors = (found: Record<string, string>) => {
+    const order: readonly string[] = opts.order ?? opts.fields;
+    const rank = (n: string) => (order.includes(n) ? order.indexOf(n) : order.length);
+    const labels = opts.labels as Record<string, string | undefined>;
+    const msg = Object.keys(found)
+      .sort((a, b) => rank(a) - rank(b))
+      .map((n) => {
+        const label = labels[n]?.replace(/:\s*$/, ""); // "…a demo about:" → no double colon
+        return found[n] === formCopy.invalid && label ? `${label}: ${found[n]}` : found[n];
+      })
+      .join(" ");
+    setAnnounce((prev) => (prev === msg ? `${msg}\u00a0` : msg));
   };
 
   const idFor = (name: string) => `${prefix}-${name}`;
@@ -115,6 +141,7 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
     if (Object.keys(found).length) {
       setErrors(found);
       setStatus("idle");
+      announceErrors(found);
       focusFirst(Object.keys(found));
       return;
     }
@@ -131,6 +158,8 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
 
     sending.current = true;
     setErrors({});
+    // Clear the error summary, or the live region would show it again after a send error.
+    setAnnounce("");
     setStatus("sending");
     try {
       const res = await fetch(opts.endpoint, {
@@ -152,6 +181,7 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
           }
           setErrors(next);
           setStatus("idle");
+          announceErrors(next);
           focusFirst(fields);
           return;
         }
@@ -164,10 +194,22 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
     }
   }
 
-  return { prefix, values, errors, setErrors, status, formRef, bind, onSubmit, idFor, errorIdFor };
+  return { prefix, values, errors, setErrors, status, announce, formRef, bind, onSubmit, idFor, errorIdFor };
 }
 
 /* ---------- presentational pieces ---------- */
+
+/**
+ * Always-mounted sr-only live region: "Sending…" while sending, the error summary after a
+ * failed submit. Mounted with the form (empty), so the first update is announced.
+ */
+export function FormLiveRegion({ message }: { message: string }) {
+  return (
+    <p className="sr-only" aria-live="polite" aria-atomic="true">
+      {message}
+    </p>
+  );
+}
 
 export function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
@@ -304,7 +346,7 @@ export function ResultPanel({
   const ref = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const leadRef = useRef<HTMLParagraphElement>(null);
-  const headingId = useId(); // an id also gives the heading the global scroll-margin under the fixed header
+  const headingId = useId(); // stable id for the focused result heading (html scroll-padding-top keeps it clear of the header)
 
   useEffect(() => {
     (headingRef.current ?? leadRef.current)?.focus();

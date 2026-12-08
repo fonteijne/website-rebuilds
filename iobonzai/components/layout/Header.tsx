@@ -7,14 +7,26 @@ import { useLenis } from "@/components/providers/SmoothScroll";
 import { cta, nav, site } from "@/lib/content";
 import Logo from "@/components/ui/Logo";
 import Icon from "@/components/ui/Icon";
+import HomeLink from "@/components/ui/HomeLink";
+import DemoCtaLink from "@/components/ui/DemoCtaLink";
 
 /**
- * Fixed header with an always-visible "Book a demo" (also on mobile: research shows the
- * best pages keep the demo CTA in the sticky header). No React state per scroll: a
- * ScrollTrigger toggles a data attribute only when the value changes.
+ * Fixed header with an always-visible demo CTA (also on mobile: research shows the best pages
+ * keep the demo CTA in the sticky header). No React state per scroll: a ScrollTrigger toggles a
+ * data attribute only when the value changes.
  *
- * Mobile menu: dialog with focus trap, Esc to close, `inert` on <main>/<footer> and
- * Lenis paused while open (gsap-skills: gsap-react contextSafe for handlers).
+ * The scrolled background + blur sit on their own layer, never on <header>: a backdrop-filter
+ * (or filter/transform) on <header> makes it the containing block of the fixed #mobile-menu,
+ * which then shrank to a 64px strip once the page was scrolled.
+ *
+ * Mobile menu: disclosure pattern (toggle with aria-expanded/aria-controls) plus a focus trap,
+ * not an aria-modal dialog. The visible close control is the toggle in the header bar, outside
+ * the panel: aria-modal hides it in screen readers that honour aria-modal (VoiceOver) and is
+ * ignored by others. Instead the browser itself makes the menu modal for every AT, keyboard and
+ * pointer: `inert` on <main>/<footer>, while the header bar (logo, CTA, close toggle) stays
+ * reachable. Focus moves to the first menu link on open, Tab cycles through the visible header
+ * controls, Esc closes and returns focus to the toggle, and Lenis is paused while open
+ * (gsap-skills: gsap-react contextSafe for handlers).
  */
 export default function Header() {
   const ref = useRef<HTMLElement>(null);
@@ -42,6 +54,9 @@ export default function Header() {
     { scope: ref },
   );
 
+  // Show/hide with display + opacity only, never visibility (autoAlpha): the panel and its links
+  // must be focusable the moment it opens. A visibility change waits for the tween (or, under
+  // reduced motion, for the global 0.01ms transition) and focus() on a hidden element silently fails.
   const animatePanel = contextSafe((show: boolean) => {
     const panel = panelRef.current;
     if (!panel) return;
@@ -49,19 +64,19 @@ export default function Header() {
     const items = panel.querySelectorAll("[data-menu-item]");
     gsap.killTweensOf([panel, items]);
     if (show) {
-      gsap.set(panel, { display: "flex" });
+      gsap.set(panel, { display: "flex", opacity: reduce ? 1 : 0 });
       if (reduce) {
-        gsap.set([panel, items], { autoAlpha: 1, y: 0 });
+        gsap.set(items, { opacity: 1, y: 0 });
         return;
       }
-      gsap.fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: "power2.out" });
-      gsap.fromTo(items, { autoAlpha: 0, y: 18 }, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.05, ease: "power3.out", delay: 0.05 });
+      gsap.to(panel, { opacity: 1, duration: 0.3, ease: "power2.out" });
+      gsap.fromTo(items, { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.05, ease: "power3.out", delay: 0.05 });
     } else {
       if (reduce) {
-        gsap.set(panel, { autoAlpha: 0, display: "none" });
+        gsap.set(panel, { opacity: 0, display: "none" });
         return;
       }
-      gsap.to(panel, { autoAlpha: 0, duration: 0.25, ease: "power2.in", onComplete: () => gsap.set(panel, { display: "none" }) });
+      gsap.to(panel, { opacity: 0, duration: 0.25, ease: "power2.in", onComplete: () => gsap.set(panel, { display: "none" }) });
     }
   });
 
@@ -77,7 +92,8 @@ export default function Header() {
     footer?.toggleAttribute("inert", open);
     if (open) {
       lenis?.stop();
-      const first = panelRef.current?.querySelector<HTMLElement>("a, button");
+      // Synchronous: the panel is display:flex and not inert by now (see animatePanel).
+      const first = panelRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])");
       first?.focus();
     } else {
       lenis?.start();
@@ -90,7 +106,8 @@ export default function Header() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lenis]);
 
-  // Esc closes and returns focus to the toggle; Tab cycles inside the panel.
+  // Esc closes and returns focus to the toggle; Tab cycles through the visible header controls
+  // (logo, CTA, toggle) and the panel. The rest of the page is inert while open.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -99,17 +116,23 @@ export default function Header() {
         toggleRef.current?.focus();
         return;
       }
-      if (e.key !== "Tab" || !panelRef.current) return;
-      const focusables = [
-        toggleRef.current,
-        ...Array.from(panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")),
-      ].filter(Boolean) as HTMLElement[];
+      const header = ref.current;
+      if (e.key !== "Tab" || !header) return;
+      // getClientRects() skips controls that are display:none at this width (desktop nav, phone link).
+      const focusables = Array.from(
+        header.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+      ).filter((el) => el.getClientRects().length > 0);
+      if (!focusables.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !focusables.includes(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && active === last) {
         e.preventDefault();
         first.focus();
       }
@@ -127,22 +150,30 @@ export default function Header() {
   }, []);
 
   return (
-    <header
-      ref={ref}
-      className="group/header fixed inset-x-0 top-0 z-50 border-b border-transparent transition-[background-color,border-color] duration-300 data-[scrolled]:border-sand/10 data-[scrolled]:bg-night/85 data-[scrolled]:backdrop-blur-md"
-    >
-      <div className="container-x flex h-16 items-center justify-between gap-4 lg:h-20">
-        <Link href="/" aria-label={`${site.name} home`} className="-ml-1 flex shrink-0 items-center text-white" onClick={close}>
-          <Logo className="h-11 w-auto lg:h-12" />
-        </Link>
+    <header ref={ref} data-open={open || undefined} className="group/header fixed inset-x-0 top-0 z-50">
+      {/* Scrolled background layer (see the note above: no backdrop-filter on <header>). */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 border-b border-transparent transition-colors duration-300 group-data-[scrolled]/header:border-sand/10 group-data-[scrolled]/header:bg-night/85 group-data-[scrolled]/header:backdrop-blur-md"
+      />
+
+      {/*
+        Bar above the full-screen panel (z-10), opaque while the menu is open so scrolled menu
+        content never shows behind the logo. Below 360px the logo, gap and CTA are a bit smaller
+        so "Book my demo" + the 44px toggle fit inside the 320px viewport.
+      */}
+      <div className="container-x relative z-10 flex h-16 items-center justify-between gap-4 transition-colors duration-300 group-data-[open]/header:bg-night max-[360px]:gap-3 lg:h-20">
+        <HomeLink href="/" aria-label={`${site.name} home`} className="-ml-1 flex shrink-0 items-center text-white" onClick={close}>
+          <Logo className="h-11 w-auto max-[360px]:h-9 lg:h-12" />
+        </HomeLink>
 
         <nav aria-label="Main" className="hidden lg:block">
           <ul className="flex items-center gap-1 text-[0.95rem] text-sand/80">
             {nav.map((item) => (
               <li key={item.href}>
-                <Link href={item.href} className="rounded-full px-4 py-2 transition-colors hover:bg-white/5 hover:text-white">
+                <HomeLink href={item.href} className="rounded-full px-4 py-2 transition-colors hover:bg-white/5 hover:text-white">
                   {item.label}
-                </Link>
+                </HomeLink>
               </li>
             ))}
           </ul>
@@ -159,9 +190,9 @@ export default function Header() {
               <span className="ml-1 font-bold text-sand">{cta.expert.value}</span>
             </span>
           </a>
-          <Link href={cta.header.href} className="btn btn-primary btn-sm" onClick={close}>
+          <DemoCtaLink href={cta.header.href} className="btn btn-primary btn-sm max-[360px]:px-3.5 max-[360px]:text-sm" onClick={close}>
             {cta.header.label}
-          </Link>
+          </DemoCtaLink>
           <button
             ref={toggleRef}
             type="button"
@@ -176,24 +207,27 @@ export default function Header() {
         </div>
       </div>
 
+      {/*
+        Fixed to the viewport (inset-0, full height) at any scroll position: nothing on <header>
+        creates a containing block. pt-22 = the 64px bar + 24px. inert while closed, so the links
+        are out of the tab order and unclickable during the fade-out too.
+      */}
       <div
         ref={panelRef}
         id="mobile-menu"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Menu"
+        inert={!open}
         data-lenis-prevent
-        className="fixed inset-x-0 bottom-0 top-16 hidden flex-col overflow-y-auto bg-night px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6 opacity-0 lg:hidden"
+        className="fixed inset-0 hidden flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-night px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-22 opacity-0 lg:hidden"
       >
-        <div aria-hidden className="glow-cobalt pointer-events-none absolute -right-24 top-10 size-[26rem] opacity-60" />
+        <div aria-hidden className="glow-cobalt pointer-events-none absolute -right-24 top-26 size-[26rem] opacity-60" />
         <nav aria-label="Mobile" className="relative">
           <ul className="flex flex-col">
             {nav.map((item) => (
               <li key={item.href} data-menu-item className="border-b border-sand/10">
-                <Link href={item.href} onClick={close} className="flex items-center justify-between py-5 text-3xl tracking-tight text-white">
+                <HomeLink href={item.href} onClick={close} className="flex items-center justify-between py-5 text-3xl tracking-tight text-white">
                   {item.label}
                   <Icon name="arrow" className="size-5 text-sky" />
-                </Link>
+                </HomeLink>
               </li>
             ))}
             <li data-menu-item className="border-b border-sand/10">
@@ -205,9 +239,9 @@ export default function Header() {
           </ul>
         </nav>
         <div data-menu-item className="relative mt-auto flex flex-col gap-3 pt-10">
-          <Link href={cta.primary.href} onClick={close} className="btn btn-primary w-full">
+          <DemoCtaLink href={cta.primary.href} onClick={close} className="btn btn-primary w-full">
             {cta.primary.label}
-          </Link>
+          </DemoCtaLink>
           <a href={cta.expert.href} className="btn btn-ghost w-full">
             <Icon name="phone" className="size-4" />
             {cta.expert.label}: {cta.expert.value}

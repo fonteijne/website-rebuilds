@@ -12,14 +12,16 @@
  * they overlap exactly inside one frame. One ScrollTrigger per article (top 55% → bottom 55%,
  * onToggle) picks the active index; that index is written to data attributes and applied with GSAP
  * tweens (no React state, nothing per frame):
- *   - inactive text blocks dim to 0.3 opacity, the active one goes to 1;
+ *   - inactive text blocks dim to 0.75 opacity (still ≥ 4.5:1), the active one goes to 1;
  *   - screenshots cross-fade (incoming 1.03 → 1 scale);
  *   - the rail's fill scales to the active step (transform only).
  *   Reduced motion: no dimming, instant swaps, no entrance.
+ *   Deep link into the showcase (#use-cases, #geo-tracker, …): no entrance, and the first state
+ *   is applied instantly, so the section that is already on screen doesn't blink.
  *
  * Below lg: no sticky, no scroll-linked state. Stacked cards (frame with screenshot, then text);
  * figures and texts fade up once via ScrollTrigger.batch (opacity + y only, so nothing leaves the
- * accessibility tree). Reduced motion: static.
+ * accessibility tree). Reduced motion or a deep link: static.
  *
  * Before hydration ([data-reveal] on the root, see globals.css) the showcase is hidden. Without JS,
  * desktop CSS shows only the first screenshot in the frame and all text at full opacity.
@@ -27,6 +29,7 @@
 import { Fragment, useRef, type CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
 import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
+import { brand } from "@/components/ui/BrandText";
 
 export type ShowcaseItem = {
   id: string;
@@ -51,8 +54,11 @@ type Props = {
   className?: string;
 };
 
-/** Opacity of the text blocks that are not active (desktop, motion allowed). */
-const DIM = 0.3;
+/**
+ * Opacity of the text blocks that are not active (desktop, motion allowed). Readable text, so it
+ * must keep ≥ 4.5:1: sand/75 body copy on night is ~5.5:1 at 0.75 (0.3 gave 1.7:1; 0.65 is too low).
+ */
+const DIM = 0.75;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** `sizes` per image: uncapped screenshots follow the frame; capped ones never exceed their cap. */
@@ -62,12 +68,13 @@ const sizesFor = (cap?: number) =>
     : "(min-width: 1344px) 32rem, (min-width: 1024px) 36vw, (min-width: 768px) 36rem, calc(100vw - 5rem)";
 
 /**
- * Anchor offsets. Desktop: the fixed header (88px, as in globals.css). Below lg the id sits on the
- * text, so the offset also clears the 16:11 screenshot above it (frame width × 11/16 + gap).
+ * Extra anchor offset below lg: the id sits on the text, so the offset clears the 16:11 screenshot
+ * above it (frame width × 11/16 + gap). The fixed header is already cleared by html's
+ * scroll-padding-top (globals.css); adding it here too would land anchors 88px low.
  */
 const SCROLL_MARGIN =
-  "scroll-mt-[calc(88px_+_(100vw_-_2.5rem)_*_0.6875_+_1.5rem)] " +
-  "md:scroll-mt-[calc(88px_+_min(42rem,_100vw_-_5rem)_*_0.6875_+_2rem)] lg:scroll-mt-[88px]";
+  "scroll-mt-[calc((100vw_-_2.5rem)_*_0.6875_+_1.5rem)] " +
+  "md:scroll-mt-[calc(min(42rem,_100vw_-_5rem)_*_0.6875_+_2rem)] lg:scroll-mt-0";
 
 /** Sticky placement shared by the desktop frame and every screenshot, so they overlap exactly. */
 const STICKY = "lg:sticky lg:top-[max(6.5rem,50vh_-_13.5rem)] lg:self-start lg:col-start-2 lg:[grid-row:1/-1]";
@@ -123,10 +130,13 @@ export default function StickyShowcase({ items, className = "" }: Props) {
       mm.add({ desktop: MQ.desktop, mobile: "(max-width: 1023.98px)", reduce: MQ.reduce, small: MQ.small }, (ctx) => {
         const { desktop, reduce, small } = ctx.conditions as Record<"desktop" | "reduce" | "small", boolean>;
         gsap.set(el, { autoAlpha: 1 });
+        // Deep link to the section or to an item's own id (#geo-tracker): the showcase is already
+        // on screen (globals.css shows :target content before hydration), so no entrance.
+        const targeted = !!(el.closest(":target") || el.querySelector(":target"));
 
         if (!desktop) {
           // ---- Stacked cards: one-time fade-up, batched (figure, then its text). ----
-          if (reduce) return;
+          if (reduce || targeted) return;
           const items = Array.from(el.querySelectorAll<HTMLElement>("[data-shot], [data-block]"));
           gsap.set(items, { opacity: 0, y: small ? 20 : 32 });
           ScrollTrigger.batch(items, {
@@ -141,11 +151,13 @@ export default function StickyShowcase({ items, className = "" }: Props) {
         // ---- Desktop: sticky frame driven by the text blocks. ----
         // Motion: nothing is active until the first block reaches the trigger line, so the first
         // screenshot fades in as its text lights up. Reduced motion: item 1 is shown right away.
-        let current = reduce ? 0 : -1;
+        // Deep link: item 1 (or the block already on the trigger line) is set without tweens while
+        // the triggers are created, so the frame on screen doesn't empty and fade back in.
+        let instant = reduce || targeted;
+        let current = -1;
         writeState(current);
         gsap.set(blocks, { opacity: reduce ? 1 : DIM });
         gsap.set(shots, { opacity: 0, scale: reduce ? 1 : 1.03, transformOrigin: "50% 50%" });
-        if (reduce) gsap.set(shots[0], { opacity: 1 });
         if (fill) gsap.set(fill, { scaleY: 0, transformOrigin: "50% 0%" });
 
         const activate = (index: number) => {
@@ -154,9 +166,10 @@ export default function StickyShowcase({ items, className = "" }: Props) {
           current = index;
           writeState(index);
 
-          if (reduce) {
+          if (instant) {
+            if (!reduce) gsap.set(blocks, { opacity: (i: number) => (i === index ? 1 : DIM) });
             gsap.set(shots, { opacity: 0 });
-            gsap.set(shots[index], { opacity: 1 });
+            gsap.set(shots[index], { opacity: 1, scale: 1 });
             if (fill) gsap.set(fill, { scaleY: index / last });
             return;
           }
@@ -179,8 +192,10 @@ export default function StickyShowcase({ items, className = "" }: Props) {
           if (fill) gsap.to(fill, { scaleY: index / last, duration: 0.7, ease: "power3.inOut", overwrite: "auto" });
         };
 
+        if (instant) activate(0);
+
         // Calm entrance for the empty frame (decorative layer only, opacity only).
-        if (!reduce && decor) {
+        if (!instant && decor) {
           gsap.from(decor, {
             opacity: 0,
             duration: 1.1,
@@ -200,6 +215,9 @@ export default function StickyShowcase({ items, className = "" }: Props) {
             },
           });
         });
+        // A trigger that is already active calls onToggle synchronously in create(), so the deep-link
+        // state is complete here; from now on the showcase animates like on any other visit.
+        instant = reduce;
 
         return () => {
           delete el.dataset.activeIndex;
@@ -284,11 +302,12 @@ export default function StickyShowcase({ items, className = "" }: Props) {
               <span key={alias} id={alias} aria-hidden="true" className={`absolute inset-x-0 top-0 h-px ${SCROLL_MARGIN}`} />
             ))}
             <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-bold uppercase leading-none tracking-[0.16em]">
+              {/* sand/70 (not /60): stays ≥ 4.5:1 when the block is dimmed (DIM). */}
               <span aria-hidden="true" className="tabular-nums text-sky">
-                {pad(i + 1)} <span className="text-sand/60">/ {pad(count)}</span>
+                {pad(i + 1)} <span className="text-sand/70">/ {pad(count)}</span>
               </span>
               <span aria-hidden="true" className="h-px w-8 bg-linear-to-r from-sand/40 to-sand/0" />
-              <span className="text-sand/85">{item.kicker}</span>
+              <span className="text-sand/85">{brand(item.kicker)}</span>
             </p>
             <h3 id={`${item.id}-title`} className="text-h3 text-gradient mt-4 text-balance sm:mt-5">
               {item.title}
