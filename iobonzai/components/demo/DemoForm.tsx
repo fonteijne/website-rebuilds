@@ -1,177 +1,281 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { interests, site } from "@/lib/content";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import Icon from "@/components/ui/Icon";
+import { demoForm, finalCta, formCopy, site } from "@/lib/content";
+import {
+  Field,
+  FieldError,
+  FormAlert,
+  Honeypot,
+  PhoneCta,
+  ResultPanel,
+  SubmitButton,
+  inputClass,
+  labelClass,
+  useFormEngine,
+  type Rule,
+} from "@/components/demo/form-kit";
+type DemoField = "firstName" | "lastName" | "email" | "country" | "message";
 
-type Status = "idle" | "sending" | "sent" | "fallback" | "error";
+const DEMO_FIELDS = ["firstName", "lastName", "email", "country", "message"] as const satisfies readonly DemoField[];
+const DEMO_ORDER = ["firstName", "lastName", "email", "country", "interests", "message"] as const;
+const DEMO_RULES: Record<DemoField, Rule> = {
+  firstName: { required: true, max: 80 },
+  lastName: { required: true, max: 80 },
+  email: { required: true, email: true, max: 254 },
+  country: { required: true, select: true, max: 100 },
+  message: { max: 4000 },
+};
+const INTEREST_VALUES: string[] = demoForm.interests.map((i) => i.value);
 
-const field =
-  "w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3.5 text-base text-sand outline-none transition-colors placeholder:text-sand/40 focus:border-sky aria-[invalid=true]:border-red-400";
-const label = "mb-2 block text-sm font-semibold text-sand/80";
+type Props = {
+  /** id on the form root (anchor target); also prefixes the field ids. */
+  id?: string;
+  /** id of a visible heading that names the form (adds aria-labelledby). */
+  headingId?: string;
+};
 
 /**
- * Demo-formulier → POST /api/demo (Resend). Patroon van amaezin-design ContactForm, uitgebreid met:
- * - honeypot (`website`) + invultijd (`elapsed`) tegen spam;
- * - veldfouten van de server (422) met aria-invalid;
- * - 501 (geen RESEND_API_KEY): mailto-fallback als site.salesEmail bestaat, anders bel-/later-melding;
- * - focus naar de bevestiging na verzenden.
- * Inputs ≥16px (geen iOS-zoom), knoppen ≥44px.
+ * Demo request form → POST /api/demo (Resend). Fields mirror the live HubSpot form
+ * (`demoForm` in lib/content.ts). Interests are real checkboxes styled as pill toggles and
+ * can be preselected with `?interest=chat` (read from window.location in an effect, so the
+ * page stays static: no useSearchParams). Layout responds to its own width (container
+ * queries), so it works in the narrow homepage CTA card and on /demo alike.
  */
-export default function DemoForm() {
-  const [status, setStatus] = useState<Status>("idle");
-  const [invalid, setInvalid] = useState<string[]>([]);
-  const started = useRef(0);
-  const done = useRef<HTMLDivElement>(null);
+export default function DemoForm({ id, headingId }: Props = {}) {
+  const form = useFormEngine({
+    endpoint: "/api/demo",
+    fields: DEMO_FIELDS,
+    order: DEMO_ORDER,
+    rules: DEMO_RULES,
+    labels: demoForm.fields,
+    idPrefix: id,
+  });
+  const [interests, setInterests] = useState<string[]>([]);
 
+  // Preselect from the CTA that brought the visitor here (e.g. /demo?interest=geo).
   useEffect(() => {
-    started.current = Date.now();
+    const params = new URLSearchParams(window.location.search);
+    const wanted = new Set(params.getAll("interest").flatMap((v) => v.split(",")));
+    const valid = INTEREST_VALUES.filter((v) => wanted.has(v));
+    if (valid.length) setInterests((prev) => [...new Set([...prev, ...valid])]);
   }, []);
 
-  useEffect(() => {
-    if (status === "sent" || status === "fallback") done.current?.focus();
-  }, [status]);
+  const toggleInterest = (value: string, on: boolean) => {
+    setInterests((prev) => (on ? [...new Set([...prev, value])] : prev.filter((v) => v !== value)));
+    if (form.errors.interests) form.setErrors((prev) => ({ ...prev, interests: undefined }));
+  };
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    const payload = {
-      name: String(fd.get("name") ?? ""),
-      email: String(fd.get("email") ?? ""),
-      company: String(fd.get("company") ?? ""),
-      role: String(fd.get("role") ?? ""),
-      message: String(fd.get("message") ?? ""),
-      interests: fd.getAll("interests").map(String),
-      website: String(fd.get("website") ?? ""),
-      elapsed: Date.now() - started.current,
-    };
-    setStatus("sending");
-    setInvalid([]);
+  const { status, errors, values } = form;
 
-    try {
-      const res = await fetch("/api/demo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        setStatus("sent");
-        form.reset();
-        return;
-      }
-      if (res.status === 422) {
-        const body = (await res.json().catch(() => ({}))) as { fields?: string[] };
-        setInvalid(body.fields ?? []);
-        setStatus("error");
-        return;
-      }
-      if (res.status === 501) {
-        if (site.salesEmail) {
-          const lines = [payload.message, "", `${payload.name} — ${payload.company}`, payload.email];
-          window.location.href = `mailto:${site.salesEmail}?subject=${encodeURIComponent(
-            "Demo request via iobonzai.com",
-          )}&body=${encodeURIComponent(lines.join("\n"))}`;
-        }
-        setStatus("fallback");
-        return;
-      }
-      setStatus("error");
-    } catch {
-      setStatus("error");
-    }
-  }
-
-  if (status === "sent" || status === "fallback") {
+  if (status === "success") {
     return (
-      <div ref={done} tabIndex={-1} role="status" className="rounded-3xl bg-cobalt p-8 text-white outline-none md:p-12">
-        <p className="text-2xl font-bold md:text-3xl">
-          {status === "sent" ? "Thanks, your request is in." : "Almost there."}
-        </p>
-        <p className="mt-3 text-lg text-white/85">
-          {status === "sent" ? (
-            "We'll get back to you to schedule your demo."
-          ) : (
-            <>
-              {site.salesEmail ? "Your mail app should open with your request. " : ""}
-              Prefer to talk now? Call{" "}
-              <a className="underline" href={site.phoneHref}>
-                {site.phone}
-              </a>
-              .
-            </>
-          )}
-        </p>
+      <div id={id}>
+        <ResultPanel icon="check" title={demoForm.success.title} lead={demoForm.success.body}>
+          <div className="border-t border-sand/10 pt-6">
+            <p className="eyebrow">{finalCta.nextTitle}</p>
+            <ol className="mt-5 grid gap-4">
+              {finalCta.next.map((step, i) => (
+                <li key={step.n} className="flex gap-4">
+                  <span
+                    aria-hidden="true"
+                    className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold ring-1 ${
+                      i === 0 ? "bg-sky/15 text-sky ring-sky/40" : "bg-white/[0.04] text-sand/70 ring-sand/15"
+                    }`}
+                  >
+                    {i === 0 ? <Icon name="check" className="size-4" strokeWidth={2} /> : step.n}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-bold leading-snug text-sand">{step.title}</p>
+                    <p className="mt-1 text-sm text-sand/70">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </ResultPanel>
       </div>
     );
   }
 
-  const err = (name: string) => (invalid.includes(name) ? { "aria-invalid": true as const } : {});
+  if (status === "fallback") {
+    const mailBody =
+      [
+        `${values.firstName} ${values.lastName}`.trim(),
+        values.email,
+        values.country,
+        demoForm.interests.filter((i) => interests.includes(i.value)).map((i) => i.label).join(", "),
+      ]
+        .filter(Boolean)
+        .join("\n") + (values.message.trim() ? `\n\n${values.message.trim()}` : "");
+    return (
+      <div id={id}>
+        <ResultPanel icon="phone" lead={demoForm.fallback}>
+          <PhoneCta />
+          {site.salesEmail ? (
+            <a
+              href={`mailto:${site.salesEmail}?subject=${encodeURIComponent(demoForm.title)}&body=${encodeURIComponent(mailBody)}`}
+              className="link-arrow mt-5 min-h-11"
+            >
+              <Icon name="mail" className="size-4" />
+              {site.salesEmail}
+            </a>
+          ) : null}
+        </ResultPanel>
+      </div>
+    );
+  }
+
+  const sending = status === "sending";
+  const f = demoForm.fields;
+  const interestsErrorId = form.errorIdFor("interests");
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-5" aria-describedby="demo-form-note">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div>
-          <label htmlFor="df-name" className={label}>Full name</label>
-          <input id="df-name" name="name" required minLength={2} autoComplete="name" className={field} {...err("name")} />
+    <form
+      id={id}
+      ref={form.formRef}
+      noValidate
+      onSubmit={(e) => form.onSubmit(e, { interests })}
+      aria-labelledby={headingId}
+      className="@container"
+    >
+      <div className="grid gap-5">
+        <div className="grid gap-5 @sm:grid-cols-2">
+          <Field id={form.idFor("firstName")} errorId={form.errorIdFor("firstName")} label={f.firstName} error={errors.firstName}>
+            <input {...form.bind("firstName")} type="text" required maxLength={80} autoComplete="given-name" className={inputClass} />
+          </Field>
+          <Field id={form.idFor("lastName")} errorId={form.errorIdFor("lastName")} label={f.lastName} error={errors.lastName}>
+            <input {...form.bind("lastName")} type="text" required maxLength={80} autoComplete="family-name" className={inputClass} />
+          </Field>
         </div>
-        <div>
-          <label htmlFor="df-email" className={label}>Work email</label>
-          <input id="df-email" name="email" type="email" required autoComplete="email" inputMode="email" className={field} {...err("email")} />
-        </div>
-        <div>
-          <label htmlFor="df-company" className={label}>Company</label>
-          <input id="df-company" name="company" required minLength={2} autoComplete="organization" className={field} {...err("company")} />
-        </div>
-        <div>
-          <label htmlFor="df-role" className={label}>Role (optional)</label>
-          <input id="df-role" name="role" autoComplete="organization-title" className={field} />
-        </div>
-      </div>
 
-      <fieldset>
-        <legend className={label}>Interested in</legend>
-        <div className="flex flex-wrap gap-2">
-          {interests.map((i) => (
-            <label
-              key={i.value}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/15 px-4 has-[:checked]:border-sky has-[:checked]:bg-sky/10"
+        <Field id={form.idFor("email")} errorId={form.errorIdFor("email")} label={f.email} error={errors.email}>
+          <input
+            {...form.bind("email")}
+            type="email"
+            required
+            maxLength={254}
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            className={inputClass}
+          />
+        </Field>
+
+        <Field id={form.idFor("country")} errorId={form.errorIdFor("country")} label={f.country} error={errors.country}>
+          <div className="relative">
+            <select
+              {...form.bind("country")}
+              required
+              autoComplete="country-name"
+              className={`${inputClass} cursor-pointer appearance-none pr-12 [&>option]:bg-ink [&>option]:text-sand ${
+                values.country ? "" : "text-sand/55"
+              }`}
             >
-              <input type="checkbox" name="interests" value={i.value} className="size-4 accent-sky" />
-              <span className="text-sm font-semibold">{i.label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+              <option value="" disabled>
+                {formCopy.countryPlaceholder}
+              </option>
+              {demoForm.countries.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-sand/60"
+            >
+              <path d="m6.5 9.5 5.5 5.5 5.5-5.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        </Field>
 
-      <div>
-        <label htmlFor="df-message" className={label}>What would you like to see? (optional)</label>
-        <textarea id="df-message" name="message" rows={4} className={`${field} resize-y`} data-lenis-prevent />
-      </div>
+        <fieldset className="min-w-0" aria-describedby={errors.interests ? interestsErrorId : undefined}>
+          <legend className={labelClass}>
+            {f.interests}
+            <span className="ml-1.5 font-normal text-sand/60">{formCopy.optional}</span>
+          </legend>
+          <div className="mt-1 flex flex-wrap gap-2">
+            {demoForm.interests.map((it) => {
+              const on = interests.includes(it.value);
+              return (
+                <label
+                  key={it.value}
+                  className="group relative inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-full border border-sand/15 bg-white/[0.04] py-2 pl-3.5 pr-4 text-[0.9375rem] font-bold leading-tight text-sand/80 transition-colors duration-200 hover:border-sand/35 hover:text-sand has-[:checked]:border-sky/70 has-[:checked]:bg-sky/[0.12] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky"
+                >
+                  <input
+                    type="checkbox"
+                    name="interests"
+                    value={it.value}
+                    checked={on}
+                    onChange={(e) => toggleInterest(it.value, e.target.checked)}
+                    className="sr-only"
+                  />
+                  <span aria-hidden="true" className="relative grid size-4 shrink-0 place-items-center">
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      className="absolute size-4 text-sand/60 transition-[transform,opacity] duration-300 ease-out-expo group-has-[:checked]:rotate-90 group-has-[:checked]:scale-50 group-has-[:checked]:opacity-0"
+                    >
+                      <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                    </svg>
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      className="absolute size-4 scale-50 text-cyan opacity-0 transition-[transform,opacity] duration-300 ease-out-expo group-has-[:checked]:scale-100 group-has-[:checked]:opacity-100"
+                    >
+                      <path d="m3.2 8.4 3 3 6.6-6.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  {it.label}
+                </label>
+              );
+            })}
+          </div>
+          <FieldError id={interestsErrorId} message={errors.interests} />
+        </fieldset>
 
-      {/* Honeypot: onzichtbaar voor mensen en screenreaders. */}
-      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
-        <label htmlFor="df-website">Website</label>
-        <input id="df-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
-      </div>
-
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <button
-          type="submit"
-          disabled={status === "sending"}
-          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-cobalt px-8 font-bold text-white transition-transform active:scale-95 disabled:opacity-60"
+        <Field
+          id={form.idFor("message")}
+          errorId={form.errorIdFor("message")}
+          label={f.message}
+          optional
+          error={errors.message}
         >
-          {status === "sending" ? "Sending…" : "Book a demo"}
-          <span aria-hidden="true">→</span>
-        </button>
-        <p id="demo-form-note" aria-live="polite" className="text-sm text-sand/60">
-          {status === "error" ? (
-            <span className="text-red-300">
-              {invalid.length ? "Please check the highlighted fields." : "Something went wrong. Please try again or call "}
-              {!invalid.length && <a className="underline" href={site.phoneHref}>{site.phone}</a>}
-            </span>
-          ) : (
-            "30-minute conversation, no commitment."
-          )}
+          <textarea
+            {...form.bind("message")}
+            rows={3}
+            maxLength={4000}
+            className={`${inputClass} min-h-28 resize-y`}
+            data-lenis-prevent
+          />
+        </Field>
+
+        <Honeypot prefix={form.prefix} />
+
+        {status === "error" ? <FormAlert message={demoForm.error} /> : null}
+
+        <div className="pt-1">
+          <SubmitButton sending={sending} label={demoForm.submit} sendingLabel={demoForm.sending} />
+          <p className="mt-4 text-center text-sm leading-relaxed text-sand/65 text-pretty">
+            {demoForm.privacy}{" "}
+            <Link
+              href={demoForm.privacyLink.href}
+              className="font-bold text-sand underline decoration-sky/40 underline-offset-4 transition-colors hover:text-sky hover:decoration-sky"
+            >
+              {demoForm.privacyLink.label}
+            </Link>
+            .
+          </p>
+        </div>
+
+        <p className="sr-only" aria-live="polite">
+          {sending ? demoForm.sending : ""}
         </p>
       </div>
     </form>

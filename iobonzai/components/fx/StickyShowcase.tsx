@@ -1,0 +1,302 @@
+"use client";
+
+/**
+ * Scroll-driven use-case showcase (gsap-skills: gsap-react, gsap-scrolltrigger, gsap-performance).
+ *
+ * One DOM for every breakpoint, so each screenshot sits next to its own text for screen readers
+ * and every anchor id exists exactly once:
+ *   root (grid on lg) → [desktop frame chrome + rail] + per item: <figure data-shot> + <article data-block>
+ *
+ * Desktop (lg+): two columns. The articles fill column 1 (one ~62vh row each); all figures and the
+ * decorative frame share column 2 (rows 1 → last) and are `position: sticky` with the same top, so
+ * they overlap exactly inside one frame. One ScrollTrigger per article (top 55% → bottom 55%,
+ * onToggle) picks the active index; that index is written to data attributes and applied with GSAP
+ * tweens (no React state, nothing per frame):
+ *   - inactive text blocks dim to 0.3 opacity, the active one goes to 1;
+ *   - screenshots cross-fade (incoming 1.03 → 1 scale);
+ *   - the rail's fill scales to the active step (transform only).
+ *   Reduced motion: no dimming, instant swaps, no entrance.
+ *
+ * Below lg: no sticky, no scroll-linked state. Stacked cards (frame with screenshot, then text);
+ * figures and texts fade up once via ScrollTrigger.batch (opacity + y only, so nothing leaves the
+ * accessibility tree). Reduced motion: static.
+ *
+ * Before hydration ([data-reveal] on the root, see globals.css) the showcase is hidden. Without JS,
+ * desktop CSS shows only the first screenshot in the frame and all text at full opacity.
+ */
+import { Fragment, useRef, type CSSProperties } from "react";
+import Image, { type StaticImageData } from "next/image";
+import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
+
+export type ShowcaseItem = {
+  id: string;
+  kicker: string;
+  title: string;
+  body: string;
+  image: StaticImageData;
+  alt: string;
+  /** Max rendered width in CSS px, so small source images are never upscaled. */
+  maxWidth?: number;
+  /**
+   * Optical centring: [x, y] translate in % of the image box, for sources whose visible
+   * content is off-centre inside a transparent canvas.
+   */
+  nudge?: readonly [number, number];
+  /** Extra (legacy) anchor ids that should land on this item. */
+  aliases?: readonly string[];
+};
+
+type Props = {
+  items: readonly ShowcaseItem[];
+  className?: string;
+};
+
+/** Opacity of the text blocks that are not active (desktop, motion allowed). */
+const DIM = 0.3;
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** `sizes` per image: uncapped screenshots follow the frame; capped ones never exceed their cap. */
+const sizesFor = (cap?: number) =>
+  cap
+    ? `(max-width: ${cap + 80}px) calc(100vw - 5rem), ${cap}px`
+    : "(min-width: 1344px) 32rem, (min-width: 1024px) 36vw, (min-width: 768px) 36rem, calc(100vw - 5rem)";
+
+/**
+ * Anchor offsets. Desktop: the fixed header (88px, as in globals.css). Below lg the id sits on the
+ * text, so the offset also clears the 16:11 screenshot above it (frame width × 11/16 + gap).
+ */
+const SCROLL_MARGIN =
+  "scroll-mt-[calc(88px_+_(100vw_-_2.5rem)_*_0.6875_+_1.5rem)] " +
+  "md:scroll-mt-[calc(88px_+_min(42rem,_100vw_-_5rem)_*_0.6875_+_2rem)] lg:scroll-mt-[88px]";
+
+/** Sticky placement shared by the desktop frame and every screenshot, so they overlap exactly. */
+const STICKY = "lg:sticky lg:top-[max(6.5rem,50vh_-_13.5rem)] lg:self-start lg:col-start-2 lg:[grid-row:1/-1]";
+
+/** Night card with an inset stage: soft cobalt/ink radial light, faint grid, subtle border. */
+function FrameChrome({ className = "", panel = false }: { className?: string; panel?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={`card-night pointer-events-none absolute inset-0 ${
+        panel ? "rounded-[var(--radius-panel)]" : "rounded-[var(--radius-card)]"
+      } ${className}`}
+    >
+      <div
+        className={`absolute inset-2 overflow-hidden border border-white/[0.06] sm:inset-3 ${
+          panel ? "rounded-[calc(var(--radius-panel)-0.75rem)]" : "rounded-[calc(var(--radius-card)-0.5rem)]"
+        }`}
+        style={{
+          background:
+            "radial-gradient(62% 58% at 50% 54%, rgb(0 0 210 / 0.34), rgb(0 0 113 / 0.14) 55%, transparent 82%), linear-gradient(165deg, #0d0d22 0%, #06060f 100%)",
+        }}
+      >
+        <div className="bg-grid absolute inset-0 opacity-60" />
+        <div className="hairline absolute inset-x-[12%] top-0 opacity-70" />
+      </div>
+    </div>
+  );
+}
+
+export default function StickyShowcase({ items, className = "" }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const count = items.length;
+
+  useIdleGSAP(
+    () => {
+      const el = root.current;
+      if (!el) return;
+      const blocks = Array.from(el.querySelectorAll<HTMLElement>("[data-block]"));
+      const shots = Array.from(el.querySelectorAll<HTMLElement>("[data-shot]"));
+      const steps = Array.from(el.querySelectorAll<HTMLElement>("[data-step]"));
+      const decor = el.querySelector<HTMLElement>("[data-decor]");
+      const fill = el.querySelector<HTMLElement>("[data-rail-fill]");
+      const last = Math.max(1, count - 1);
+
+      /** Data attributes carry the state (CSS hooks + debugging); GSAP does the motion. */
+      const writeState = (index: number) => {
+        el.dataset.activeIndex = String(index);
+        blocks.forEach((b, i) => (b.dataset.state = i === index ? "active" : "inactive"));
+        steps.forEach((s, i) => (s.dataset.state = i === index ? "active" : i < index ? "done" : "todo"));
+      };
+
+      const mm = gsap.matchMedia();
+      mm.add({ desktop: MQ.desktop, mobile: "(max-width: 1023.98px)", reduce: MQ.reduce, small: MQ.small }, (ctx) => {
+        const { desktop, reduce, small } = ctx.conditions as Record<"desktop" | "reduce" | "small", boolean>;
+        gsap.set(el, { autoAlpha: 1 });
+
+        if (!desktop) {
+          // ---- Stacked cards: one-time fade-up, batched (figure, then its text). ----
+          if (reduce) return;
+          const items = Array.from(el.querySelectorAll<HTMLElement>("[data-shot], [data-block]"));
+          gsap.set(items, { opacity: 0, y: small ? 20 : 32 });
+          ScrollTrigger.batch(items, {
+            start: "top 88%",
+            once: true,
+            onEnter: (batch) =>
+              gsap.to(batch, { opacity: 1, y: 0, duration: small ? 0.75 : 0.95, stagger: 0.1, overwrite: true }),
+          });
+          return;
+        }
+
+        // ---- Desktop: sticky frame driven by the text blocks. ----
+        // Motion: nothing is active until the first block reaches the trigger line, so the first
+        // screenshot fades in as its text lights up. Reduced motion: item 1 is shown right away.
+        let current = reduce ? 0 : -1;
+        writeState(current);
+        gsap.set(blocks, { opacity: reduce ? 1 : DIM });
+        gsap.set(shots, { opacity: 0, scale: reduce ? 1 : 1.03, transformOrigin: "50% 50%" });
+        if (reduce) gsap.set(shots[0], { opacity: 1 });
+        if (fill) gsap.set(fill, { scaleY: 0, transformOrigin: "50% 0%" });
+
+        const activate = (index: number) => {
+          if (index === current) return;
+          const prev = current;
+          current = index;
+          writeState(index);
+
+          if (reduce) {
+            gsap.set(shots, { opacity: 0 });
+            gsap.set(shots[index], { opacity: 1 });
+            if (fill) gsap.set(fill, { scaleY: index / last });
+            return;
+          }
+
+          if (prev >= 0) {
+            gsap.to(blocks[prev], { opacity: DIM, duration: 0.5, ease: "power2.out", overwrite: "auto" });
+            // Outgoing: fade, then park at 1.03 for its next entrance (skipped if re-activated mid-fade).
+            gsap.to(shots[prev], {
+              opacity: 0,
+              duration: 0.45,
+              ease: "power2.out",
+              overwrite: "auto",
+              onComplete: () => {
+                gsap.set(shots[prev], { scale: 1.03 });
+              },
+            });
+          }
+          gsap.to(blocks[index], { opacity: 1, duration: 0.6, ease: "power2.out", overwrite: "auto" });
+          gsap.to(shots[index], { opacity: 1, scale: 1, duration: 0.85, ease: "expo.out", overwrite: "auto" });
+          if (fill) gsap.to(fill, { scaleY: index / last, duration: 0.7, ease: "power3.inOut", overwrite: "auto" });
+        };
+
+        // Calm entrance for the empty frame (decorative layer only, opacity only).
+        if (!reduce && decor) {
+          gsap.from(decor, {
+            opacity: 0,
+            duration: 1.1,
+            ease: "power2.out",
+            scrollTrigger: { trigger: el, start: "top 85%", once: true },
+          });
+        }
+
+        // One trigger per text block, top to bottom; exactly one is active inside the list.
+        blocks.forEach((block, i) => {
+          ScrollTrigger.create({
+            trigger: block,
+            start: "top 55%",
+            end: "bottom 55%",
+            onToggle: (self) => {
+              if (self.isActive) activate(i);
+            },
+          });
+        });
+
+        return () => {
+          delete el.dataset.activeIndex;
+          blocks.forEach((b) => delete b.dataset.state);
+          steps.forEach((s) => delete s.dataset.state);
+        };
+      });
+
+      return () => mm.revert();
+    },
+    { scope: root },
+  );
+
+  return (
+    <div
+      ref={root}
+      data-reveal
+      className={`relative lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[repeat(var(--rows),auto)] lg:gap-x-20 xl:gap-x-28 ${className}`}
+      style={{ "--rows": count } as CSSProperties}
+    >
+      {/* Desktop frame: chrome, glow and the progress rail (decorative; the screenshots sit on top). */}
+      <div data-decor aria-hidden="true" className={`pointer-events-none relative z-0 hidden aspect-[16/11] w-full lg:block ${STICKY}`}>
+        <div className="glow-cobalt absolute -inset-x-[6%] -inset-y-[18%] -z-10 opacity-45" />
+        <FrameChrome panel />
+
+        {/* Progress rail, in the column gap left of the frame. */}
+        <div className="absolute -left-10 top-1/2 h-[62%] w-px -translate-y-1/2 bg-sand/15 xl:-left-14">
+          <div
+            data-rail-fill
+            className="absolute inset-0 origin-top bg-linear-to-b from-cyan to-sky"
+            style={{ transform: "scaleY(0)" }}
+          />
+          {items.map((item, i) => (
+            <span
+              key={item.id}
+              data-step
+              data-state="todo"
+              className="group/step absolute left-1/2 size-2 -translate-x-1/2 -translate-y-1/2"
+              style={{ top: `${(i / Math.max(1, count - 1)) * 100}%` }}
+            >
+              <span className="absolute -inset-1.5 scale-50 rounded-full bg-cyan/15 opacity-0 transition-[opacity,scale] duration-500 ease-[var(--ease-out-expo)] group-data-[state=active]/step:scale-100 group-data-[state=active]/step:opacity-100" />
+              <span className="absolute inset-0 rounded-full border border-sand/30 bg-night transition-colors duration-500 group-data-[state=active]/step:border-cyan group-data-[state=active]/step:bg-cyan group-data-[state=done]/step:border-sky group-data-[state=done]/step:bg-sky" />
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {items.map((item, i) => (
+        <Fragment key={item.id}>
+          <figure
+            data-shot
+            className={`relative z-10 aspect-[16/11] w-full md:max-w-2xl lg:max-w-none ${
+              i > 0 ? "mt-16 sm:mt-20 lg:mt-0 lg:opacity-0" : ""
+            } ${STICKY}`}
+          >
+            <FrameChrome className="lg:hidden" />
+            <div className="absolute inset-2 flex items-center justify-center p-5 sm:inset-3 sm:p-9 lg:p-10 xl:p-12">
+              <Image
+                src={item.image}
+                alt={item.alt}
+                sizes={sizesFor(item.maxWidth)}
+                placeholder="blur"
+                quality={75}
+                className="h-auto max-h-full w-full min-w-0"
+                style={{
+                  objectFit: "contain",
+                  maxWidth: item.maxWidth ? `min(100%, ${item.maxWidth}px)` : "100%",
+                  translate: item.nudge ? `${item.nudge[0]}% ${item.nudge[1]}%` : undefined,
+                }}
+              />
+            </div>
+          </figure>
+
+          <article
+            id={item.id}
+            data-block
+            aria-labelledby={`${item.id}-title`}
+            className={`relative mt-6 md:mt-8 md:max-w-xl lg:col-start-1 lg:mt-0 lg:flex lg:min-h-[62vh] lg:max-w-[30rem] lg:flex-col lg:justify-center lg:py-10 lg:[grid-row:var(--row)] ${SCROLL_MARGIN}`}
+            style={{ "--row": i + 1 } as CSSProperties}
+          >
+            {item.aliases?.map((alias) => (
+              <span key={alias} id={alias} aria-hidden="true" className={`absolute inset-x-0 top-0 h-px ${SCROLL_MARGIN}`} />
+            ))}
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-bold uppercase leading-none tracking-[0.16em]">
+              <span aria-hidden="true" className="tabular-nums text-sky">
+                {pad(i + 1)} <span className="text-sand/60">/ {pad(count)}</span>
+              </span>
+              <span aria-hidden="true" className="h-px w-8 bg-linear-to-r from-sand/40 to-sand/0" />
+              <span className="text-sand/85">{item.kicker}</span>
+            </p>
+            <h3 id={`${item.id}-title`} className="text-h3 text-gradient mt-4 text-balance sm:mt-5">
+              {item.title}
+            </h3>
+            <p className="mt-4 text-pretty text-sand/75 sm:mt-5 lg:text-[1.0625rem]">{item.body}</p>
+          </article>
+        </Fragment>
+      ))}
+    </div>
+  );
+}

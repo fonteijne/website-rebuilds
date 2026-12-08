@@ -1,0 +1,95 @@
+import SectionHeading from "@/components/ui/SectionHeading";
+import Icon from "@/components/ui/Icon";
+import Reveal from "@/components/fx/Reveal";
+import CountUp from "@/components/fx/CountUp";
+import SiloDiagram from "@/components/fx/SiloDiagram";
+import { a11y, problem } from "@/lib/content";
+
+/**
+ * Brand gradient on CountUp's visible counter only (its last child). Putting `.text-gradient` on
+ * the CountUp root would also clip the hidden width-reserving copy into the gradient (Chrome
+ * paints background-clip:text for visibility:hidden descendants), which ghosts during the count.
+ */
+const NUMBER_GRADIENT =
+  "[&>span:last-child]:bg-[linear-gradient(to_right,#fff,var(--color-blush))] [&>span:last-child]:bg-clip-text [&>span:last-child]:text-transparent";
+
+/** Split off the last word so the external-link arrow never wraps onto a line of its own. */
+const head = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf(" ")));
+const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
+
+/**
+ * Problem (PAS, research-cro.md §3.5): recognition first, then proof, then the before/after.
+ * - Lead = the two problem sentences from the live site.
+ * - Three cited third-party stats (CountUp: final value in the server HTML, no CLS). The sources
+ *   are external links, so they open in a new tab with noopener/noreferrer.
+ * - SiloDiagram (client island) shows "From AI silos to one AI layer"; its meaning is also
+ *   given as visible text lists inside the diagram card.
+ * Server component; only CountUp, Reveal and SiloDiagram hydrate.
+ */
+export default function Problem() {
+  const d = problem.diagram;
+  return (
+    <section id="problem" aria-labelledby="problem-title" className="section-y relative isolate overflow-x-clip">
+      {/* Atmosphere: one cheap radial glow behind the diagram (no blur filter). */}
+      <div
+        aria-hidden
+        className="glow-cobalt pointer-events-none absolute -left-[18rem] bottom-[8%] -z-10 h-[36rem] w-[48rem] opacity-30 sm:-left-[12rem]"
+      />
+
+      <div className="container-x">
+        <SectionHeading
+          id="problem-title"
+          eyebrow={problem.eyebrow}
+          title={problem.title}
+          lead={problem.body.join(" ")}
+        />
+
+        <Reveal as="ul" className="mt-12 grid gap-4 sm:mt-14 md:grid-cols-3 md:gap-5" y={24} stagger={0.1}>
+          {problem.stats.map((stat) => (
+            <li key={stat.label} data-reveal-item className="card relative flex flex-col overflow-hidden p-6 sm:p-7 lg:p-8">
+              <div aria-hidden className="glow-cobalt pointer-events-none absolute -right-24 -top-28 size-64 opacity-35" />
+              <p className="text-display relative leading-none max-md:text-[3.5rem]">
+                <CountUp to={stat.value} suffix={stat.suffix} className={NUMBER_GRADIENT} />
+              </p>
+              <p className="text-lead relative mt-5 text-pretty text-sand/85">{stat.label}</p>
+              <div className="relative mt-auto pt-6">
+                <div aria-hidden className="hairline mb-1 opacity-70" />
+                {/* inline-block + py-3: a >= 44px target; the arrow stays glued to the last word. */}
+                <a
+                  href={stat.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-block py-3 text-sm leading-snug text-sand/60 underline decoration-sand/30 underline-offset-4 transition-colors duration-300 hover:text-sky hover:decoration-sky/70"
+                >
+                  {head(stat.source)}{" "}
+                  <span className="whitespace-nowrap">
+                    {tail(stat.source)}
+                    <Icon
+                      name="arrow"
+                      strokeWidth={2}
+                      className="ml-1 inline-block size-3.5 -rotate-45 align-[-0.15em] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    />
+                  </span>
+                  <span className="sr-only"> {a11y.newTab}</span>
+                </a>
+              </div>
+            </li>
+          ))}
+        </Reveal>
+
+        <Reveal className="mt-14 sm:mt-20 lg:mt-24" y={28}>
+          <SiloDiagram
+            titleId="problem-diagram-title"
+            title={d.title}
+            beforeLabel={d.beforeLabel}
+            afterLabel={d.afterLabel}
+            silos={d.silos}
+            beforePoints={d.beforePoints}
+            hubCaption={d.hubCaption}
+            afterPoints={d.afterPoints}
+          />
+        </Reveal>
+      </div>
+    </section>
+  );
+}

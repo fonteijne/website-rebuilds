@@ -124,6 +124,9 @@
     color: transparent;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
+    /* background-clip:text clips descenders (g, y) on the last line without this. */
+    padding-bottom: 0.1em;
+    margin-bottom: -0.1em;
   }
   /* SplitText wraps lines in their own boxes: give each line the gradient. */
   .text-gradient:has(.split-line) {
@@ -340,10 +343,15 @@
   margin-bottom: -0.1em;
 }
 
-/* Elements revealed by GSAP are hidden only once JS runs (class `js` on <html>, see layout). */
+/*
+ * Elements revealed by GSAP are hidden only once JS runs (class `js` on <html>, see layout).
+ * opacity, not visibility: hidden content would drop out of the tab order and the
+ * screen-reader browse order until it scrolls into view.
+ */
 .js [data-reveal],
+.js [data-reveal-item],
 .js [data-split] {
-  visibility: hidden;
+  opacity: 0;
 }
 
 /* Hero H1 (LCP): pure CSS, starts before hydration; never depends on GSAP. */
@@ -385,8 +393,9 @@ details[open] > .faq-body {
 
 @media (prefers-reduced-motion: reduce) {
   .js [data-reveal],
+  .js [data-reveal-item],
   .js [data-split] {
-    visibility: visible !important;
+    opacity: 1 !important;
   }
   *,
   *::before,

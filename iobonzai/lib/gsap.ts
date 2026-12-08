@@ -30,4 +30,37 @@ export const MQ = {
 export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia(MQ.reduce).matches;
 
+/**
+ * Run `fn` when the main thread is idle (max `timeout` ms later). Returns a cancel function.
+ * Safari has no requestIdleCallback: a short timeout keeps the work out of the hydration task.
+ */
+export function onIdle(fn: () => void, timeout = 800): () => void {
+  if (typeof window.requestIdleCallback === "function") {
+    const id = window.requestIdleCallback(() => fn(), { timeout });
+    return () => window.cancelIdleCallback(id);
+  }
+  const id = window.setTimeout(fn, 120);
+  return () => window.clearTimeout(id);
+}
+
+type ContextSafe = <T extends Function>(func: T) => T;
+type IdleSetup = (context: gsap.Context, contextSafe: ContextSafe) => void | (() => void);
+type GSAPConfig = { scope?: { current: Element | null } | Element | string; dependencies?: unknown[]; revertOnUpdate?: boolean };
+
+/**
+ * useGSAP, but the setup runs in an idle callback instead of inside React's commit
+ * (gsap-performance). Every ScrollTrigger measures the layout when it is created; doing that
+ * for all below-the-fold sections during hydration made one 500+ ms long task on a throttled
+ * phone. Deferred, each section's setup is its own short task.
+ * Use it for below-the-fold effects only. The callback may return a cleanup, as with useGSAP;
+ * animations and matchMedia created in it are recorded in the same context and reverted on unmount.
+ */
+export function useIdleGSAP(callback: IdleSetup, config: GSAPConfig) {
+  return useGSAP((context, contextSafe) => {
+    if (!contextSafe) return;
+    const run = contextSafe(() => callback(context, contextSafe));
+    return onIdle(run);
+  }, config);
+}
+
 export { gsap, ScrollTrigger, SplitText, DrawSVGPlugin, useGSAP };

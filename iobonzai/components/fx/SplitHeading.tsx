@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, type ElementType, type ReactNode } from "react";
-import { gsap, SplitText, useGSAP, MQ } from "@/lib/gsap";
+import { gsap, SplitText, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { observeOnce } from "@/lib/inview";
 
 type Props = {
   as?: ElementType;
@@ -10,21 +11,23 @@ type Props = {
   id?: string;
   type?: "lines" | "words" | "chars";
   delay?: number;
-  start?: string;
+  /** Bottom inset of the viewport where the reveal starts (IntersectionObserver rootMargin). */
+  rootMargin?: string;
 };
 
 /**
- * Gemaskeerde tekst-reveal met GSAP SplitText (gebaseerd op React Bits' SplitText;
- * patroon van amaezin-design/src/components/SplitHeading.tsx).
- * - Synchroon binnen useGSAP + matchMedia: geen document.fonts.ready-callback nodig,
- *   want autoSplit herberekent zelf zodra fonts geladen zijn of de breedte wijzigt.
- * - Animatie wordt in onSplit gemaakt en geretourneerd, zodat SplitText hem bij een
- *   re-split opruimt en de voortgang synchroon houdt.
- * - Reduced motion: alleen zichtbaar maken, geen split.
- * - SplitText (aria: "auto") zet een aria-label op het element en aria-hidden op de delen.
+ * Masked text reveal with GSAP SplitText (based on React Bits' SplitText; pattern from
+ * amaezin-design/src/components/SplitHeading.tsx).
+ * - Lazy: the heading is only split when it enters the viewport (IntersectionObserver,
+ *   lib/inview.ts). Splitting measures lines, so splitting every heading on mount meant a forced
+ *   layout per heading during hydration (gsap-performance).
+ * - The animation is created and returned in onSplit, so autoSplit re-splits on resize or font
+ *   load and keeps the progress in sync (a finished reveal stays finished).
+ * - Reduced motion: no split, only made visible.
+ * - SplitText (aria: "auto") puts an aria-label on the element and aria-hidden on the parts.
  *
- * Niet gebruiken voor de hero-H1 (LCP): die blijft server-zichtbaar en krijgt hooguit
- * een CSS-keyframe (zie .hero-line in globals.css).
+ * Not for the hero H1 (LCP): that stays server-visible and only gets a CSS keyframe
+ * (.hero-line in globals.css).
  */
 export default function SplitHeading({
   as: Tag = "h2",
@@ -33,28 +36,28 @@ export default function SplitHeading({
   id,
   type = "lines",
   delay = 0,
-  start = "top 85%",
+  rootMargin = "0px 0px -15% 0px",
 }: Props) {
   const ref = useRef<HTMLElement>(null);
 
   useGSAP(
-    () => {
+    (_ctx, contextSafe) => {
       const el = ref.current;
-      if (!el) return;
-      const mm = gsap.matchMedia();
+      if (!el || !contextSafe) return;
+      if (prefersReducedMotion()) {
+        gsap.set(el, { opacity: 1 });
+        return;
+      }
 
-      mm.add(MQ.reduce, () => {
-        gsap.set(el, { autoAlpha: 1 });
-      });
-
-      mm.add(MQ.motion, () => {
-        const split = SplitText.create(el, {
+      let split: SplitText | undefined;
+      const reveal = contextSafe(() => {
+        split = SplitText.create(el, {
           type: type === "lines" ? "lines" : `lines, ${type}`,
           mask: "lines",
           linesClass: "split-line",
           autoSplit: true,
           onSplit(self) {
-            gsap.set(el, { autoAlpha: 1 });
+            gsap.set(el, { opacity: 1 });
             const targets = type === "chars" ? self.chars : type === "words" ? self.words : self.lines;
             return gsap.from(targets, {
               yPercent: 110,
@@ -62,14 +65,15 @@ export default function SplitHeading({
               ease: "expo.out",
               stagger: type === "chars" ? 0.02 : type === "words" ? 0.05 : 0.09,
               delay,
-              scrollTrigger: { trigger: el, start, once: true },
             });
           },
         });
-        return () => split.revert();
       });
-
-      return () => mm.revert();
+      const stop = observeOnce([el], () => reveal(), rootMargin);
+      return () => {
+        stop();
+        split?.revert();
+      };
     },
     { scope: ref },
   );

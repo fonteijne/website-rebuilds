@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { gsap, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { observeOnce } from "@/lib/inview";
 
 type Props = {
   to: number;
@@ -34,22 +35,20 @@ export default function CountUp({
   const fmt = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   const final = prefix + fmt.format(to) + suffix;
 
+  // Starts when the number enters the viewport (IntersectionObserver: no layout read on mount).
   useGSAP(
-    () => {
+    (_ctx, contextSafe) => {
       const el = ref.current;
-      if (!el || prefersReducedMotion()) return;
+      if (!el || !contextSafe || prefersReducedMotion()) return;
       const obj = { v: from };
       const render = () => {
         el.textContent = prefix + fmt.format(obj.v) + suffix;
       };
       render();
-      gsap.to(obj, {
-        v: to,
-        duration,
-        ease: "expo.out",
-        onUpdate: render,
-        scrollTrigger: { trigger: el, start: "top 90%", once: true },
+      const count = contextSafe(() => {
+        gsap.to(obj, { v: to, duration, ease: "expo.out", onUpdate: render });
       });
+      return observeOnce([el], () => count());
     },
     { scope: ref },
   );

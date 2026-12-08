@@ -407,6 +407,7 @@ export const builtByIo = {
 export const faq = {
   eyebrow: "FAQ",
   title: "Questions, answered",
+  stillTitle: "Still have a question?",
   items: [
     {
       q: "Who is iO Bonzai for?",
@@ -520,6 +521,19 @@ export const contactForm = {
   error: "Something went wrong while sending. Please try again or call us directly.",
   fallback: "Our contact form is not connected yet. Call us directly:",
   demoNudge: { text: "Want to see the platform?", label: "Book a 30-minute demo", href: "/demo" },
+  privacyLead: "Read how we handle personal data in our",
+};
+
+/** Form microcopy shared by the demo and contact forms. */
+export const formCopy = {
+  optional: "(optional)",
+  countryPlaceholder: "Select your country",
+  required: (label: string) => `Please enter your ${label.toLowerCase()}.`,
+  select: (label: string) => `Please select your ${label.toLowerCase()}.`,
+  email: "Please enter a valid email address, like name@company.com.",
+  tooLong: (max: number) => `Please use ${max} characters or fewer.`,
+  invalid: "Please check this field.",
+  retry: "Try again",
 };
 
 /* ------------------------------------------------------------------ */
@@ -567,3 +581,22 @@ export const legalPages = {
 } as const;
 
 export type LegalSlug = keyof typeof legalPages;
+
+export const legalUi = {
+  eyebrow: "Legal",
+  back: `Back to ${site.name}`,
+  toc: "On this page",
+  backToTop: "Back to top",
+  more: "More legal documents",
+};
+
+export const notFound = {
+  title: "Page not found",
+  text: "The page you’re looking for doesn’t exist or has moved.",
+  home: "Back to home",
+};
+
+/** Screen-reader-only helper strings. */
+export const a11y = {
+  newTab: "(opens in a new tab)",
+};

@@ -1,0 +1,366 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import Icon from "@/components/ui/Icon";
+import { cta, demoForm, finalCta, formCopy, site } from "@/lib/content";
+
+/*
+ * Form kit shared by DemoForm and ContactForm: validation, submit engine, fields,
+ * honeypot, alerts and the success/fallback panel.
+ */
+
+/** Same rule as the server (lib/mail.ts). */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export type Rule = { required?: boolean; email?: boolean; max: number; select?: boolean };
+export type Status = "idle" | "sending" | "success" | "fallback" | "error";
+
+export function validateValue(value: string, rule: Rule, label: string): string | undefined {
+  const v = value.trim();
+  if (!v) return rule.required ? (rule.select ? formCopy.select(label) : formCopy.required(label)) : undefined;
+  if (rule.email && !EMAIL_RE.test(v)) return formCopy.email;
+  if (v.length > rule.max) return formCopy.tooLong(rule.max);
+  return undefined;
+}
+
+const timeoutSignal = (ms: number) =>
+  typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(ms) : undefined;
+
+/** Inputs: 16px text (no iOS zoom), 48px+ high, dark fill, sky focus ring, red border when invalid. */
+export const inputClass =
+  "block w-full min-h-12 rounded-xl border border-sand/15 bg-white/[0.04] px-4 py-3 text-base leading-normal text-sand " +
+  "placeholder:text-sand/40 transition-[border-color,background-color] duration-200 hover:border-sand/30 " +
+  "focus:border-sky/80 focus:bg-white/[0.06] focus:ring-2 focus:ring-sky/45 focus-visible:outline-none " +
+  "aria-[invalid=true]:border-red-300/70 aria-[invalid=true]:focus:ring-red-300/35 sm:min-h-13";
+
+export const labelClass = "mb-2 block text-[0.9375rem] font-bold leading-snug text-sand/90";
+
+type EngineOptions<K extends string> = {
+  endpoint: string;
+  /** Validated text fields, in DOM order. */
+  fields: readonly K[];
+  /** Every named control in DOM order (incl. non-text ones like checkboxes), for focusing the first error. */
+  order?: readonly string[];
+  rules: Record<K, Rule>;
+  labels: Record<K, string>;
+  idPrefix?: string;
+};
+
+/**
+ * Small form engine: controlled values, validation on blur (once a field was edited) and on
+ * submit, live re-validation of fields that show an error, focus on the first invalid field,
+ * honeypot + fill time in the payload, and the status machine
+ * idle → sending → success | fallback (HTTP 501) | error. No state in animation loops.
+ */
+export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
+  const uid = useId();
+  const prefix = opts.idPrefix ?? `f${uid.replace(/[^\w-]/g, "")}`;
+  const [values, setValues] = useState(
+    () => Object.fromEntries(opts.fields.map((f) => [f, ""])) as Record<K, string>,
+  );
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [status, setStatus] = useState<Status>("idle");
+  const formRef = useRef<HTMLFormElement>(null);
+  const started = useRef(0);
+  const sending = useRef(false);
+  const dirty = useRef(new Set<string>());
+
+  useEffect(() => {
+    started.current = Date.now();
+  }, []);
+
+  const check = (name: K, value: string) => validateValue(value, opts.rules[name], opts.labels[name]);
+
+  const focusFirst = (names: string[]) => {
+    const first = (opts.order ?? opts.fields).find((n) => names.includes(n));
+    if (first) formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+  };
+
+  const idFor = (name: string) => `${prefix}-${name}`;
+  const errorIdFor = (name: string) => `${prefix}-${name}-error`;
+
+  /** Props for an input/select/textarea bound to `name`. */
+  const bind = (name: K) => {
+    const error = errors[name];
+    return {
+      id: idFor(name),
+      name,
+      value: values[name],
+      onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+        const v = e.target.value;
+        dirty.current.add(name);
+        setValues((prev) => ({ ...prev, [name]: v }));
+        if (errors[name]) setErrors((prev) => ({ ...prev, [name]: check(name, v) }));
+      },
+      onBlur: () => {
+        if (!dirty.current.has(name) && !errors[name]) return;
+        setErrors((prev) => ({ ...prev, [name]: check(name, values[name]) }));
+      },
+      "aria-invalid": error ? (true as const) : undefined,
+      "aria-describedby": error ? errorIdFor(name) : undefined,
+    };
+  };
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>, extra: Record<string, unknown> = {}) {
+    e.preventDefault();
+    if (sending.current) return;
+
+    const found: Record<string, string> = {};
+    for (const f of opts.fields) {
+      const err = check(f, values[f]);
+      if (err) found[f] = err;
+    }
+    if (Object.keys(found).length) {
+      setErrors(found);
+      setStatus("idle");
+      focusFirst(Object.keys(found));
+      return;
+    }
+
+    // Read the honeypot before the first await (currentTarget is gone afterwards).
+    const website = String(new FormData(e.currentTarget).get("website") ?? "");
+    const payload = {
+      ...Object.fromEntries(opts.fields.map((f) => [f, values[f].trim()])),
+      ...extra,
+      website,
+      elapsed: Date.now() - started.current,
+      page: window.location.pathname,
+    };
+
+    sending.current = true;
+    setErrors({});
+    setStatus("sending");
+    try {
+      const res = await fetch(opts.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: timeoutSignal(15_000),
+      });
+      if (res.ok) return setStatus("success");
+      if (res.status === 501) return setStatus("fallback");
+      if (res.status === 422) {
+        const data = (await res.json().catch(() => ({}))) as { fields?: unknown };
+        const fields = Array.isArray(data.fields) ? data.fields.filter((f): f is string => typeof f === "string") : [];
+        if (fields.length) {
+          const next: Record<string, string> = {};
+          for (const f of fields) {
+            const local = f in opts.rules ? check(f as K, values[f as K] ?? "") : undefined;
+            next[f] = local ?? formCopy.invalid;
+          }
+          setErrors(next);
+          setStatus("idle");
+          focusFirst(fields);
+          return;
+        }
+      }
+      setStatus("error");
+    } catch {
+      setStatus("error");
+    } finally {
+      sending.current = false;
+    }
+  }
+
+  return { prefix, values, errors, setErrors, status, formRef, bind, onSubmit, idFor, errorIdFor };
+}
+
+/* ---------- presentational pieces ---------- */
+
+export function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-2 flex items-start gap-2 text-sm leading-snug text-red-300">
+      <svg viewBox="0 0 20 20" className="mt-px size-4 shrink-0" fill="none" aria-hidden="true">
+        <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M10 5.8v5.2M10 13.9v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+      <span>{message}</span>
+    </p>
+  );
+}
+
+export function Field({
+  id,
+  label,
+  optional,
+  error,
+  errorId,
+  children,
+}: {
+  id: string;
+  label: string;
+  optional?: boolean;
+  error?: string;
+  errorId: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <label htmlFor={id} className={labelClass}>
+        {label}
+        {optional ? <span className="ml-1.5 font-normal text-sand/60">{formCopy.optional}</span> : null}
+      </label>
+      {children}
+      <FieldError id={errorId} message={error} />
+    </div>
+  );
+}
+
+/** Spam trap: invisible to people and screen readers, never focusable. Bots fill it in. */
+export function Honeypot({ prefix }: { prefix: string }) {
+  return (
+    <div aria-hidden="true" className="sr-only">
+      <label htmlFor={`${prefix}-website`}>Website</label>
+      <input id={`${prefix}-website`} name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
+    </div>
+  );
+}
+
+export function SubmitButton({ sending, label, sendingLabel }: { sending: boolean; label: string; sendingLabel: string }) {
+  return (
+    <button
+      type="submit"
+      className="btn btn-primary w-full aria-disabled:cursor-progress"
+      aria-busy={sending || undefined}
+      aria-disabled={sending || undefined}
+    >
+      {sending ? (
+        <>
+          <svg viewBox="0 0 24 24" fill="none" className="size-5 animate-spin" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
+          <span>{sendingLabel}</span>
+        </>
+      ) : (
+        <>
+          <span>{label}</span>
+          <Icon name="arrow" className="btn-arrow size-[1.1em]" strokeWidth={2} />
+        </>
+      )}
+    </button>
+  );
+}
+
+/** Send error: message, retry (re-submits with the kept values) and the phone number. */
+export function FormAlert({ message }: { message: string }) {
+  return (
+    <div role="alert" className="rounded-2xl border border-red-300/25 bg-red-400/[0.06] p-4 sm:p-5">
+      <p className="flex items-start gap-2.5 text-[0.9375rem] leading-snug text-sand/90">
+        <svg viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 text-red-300" fill="none" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M10 5.8v5.2M10 13.9v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        <span>{message}</span>
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 pl-6.5">
+        <button type="submit" className="link-arrow min-h-11">
+          {formCopy.retry}
+        </button>
+        <a href={site.phoneHref} className="link-arrow min-h-11">
+          <Icon name="phone" className="size-4" />
+          {site.phone}
+        </a>
+      </div>
+    </div>
+  );
+}
+
+/** Big tap target for the phone number (fallback when the form isn't connected). */
+export function PhoneCta() {
+  return (
+    <div>
+      <p className="text-sm font-bold uppercase tracking-[0.14em] text-sky">{cta.expert.label}</p>
+      <a href={site.phoneHref} className="btn btn-primary mt-3 w-full text-lg sm:w-auto sm:text-xl">
+        <Icon name="phone" className="size-5" />
+        <span>{site.phone}</span>
+      </a>
+    </div>
+  );
+}
+
+/**
+ * Replaces the form after sending (success) or when it isn't connected (fallback).
+ * role=status + focus on the heading, so keyboard and screen-reader users land on the result.
+ * Motion: badge pops, check mark draws, items rise (opacity/transform only); none with reduced motion.
+ */
+export function ResultPanel({
+  icon,
+  title,
+  lead,
+  children,
+  headingAs: Heading = "h3",
+}: {
+  icon: "check" | "phone";
+  title?: string;
+  lead: string;
+  children?: ReactNode;
+  /** h3 inside a card/section with its own h2 (default); h2 when the form sits right under the page h1. */
+  headingAs?: "h2" | "h3";
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const leadRef = useRef<HTMLParagraphElement>(null);
+  const headingId = useId(); // an id also gives the heading the global scroll-margin under the fixed header
+
+  useEffect(() => {
+    (headingRef.current ?? leadRef.current)?.focus();
+  }, []);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add(MQ.motion, () => {
+        // opacity (not autoAlpha): the focused heading must never be visibility:hidden.
+        const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
+        tl.from("[data-result-badge]", { scale: 0.6, opacity: 0, duration: 0.6, ease: "back.out(1.7)" });
+        if (icon === "check") tl.from("[data-result-draw]", { drawSVG: "0%", duration: 0.45, ease: "power2.inOut" }, "-=0.2");
+        tl.from("[data-result-item]", { opacity: 0, y: 14, duration: 0.65, stagger: 0.07 }, "-=0.3");
+      });
+      return () => mm.revert();
+    },
+    { scope: ref },
+  );
+
+  return (
+    <div ref={ref} role="status" className="relative isolate">
+      <div data-result-badge className="relative grid size-14 place-items-center rounded-full bg-cobalt text-white ring-1 ring-white/25">
+        <span aria-hidden="true" className="glow-cobalt pointer-events-none absolute -inset-8 -z-10 rounded-full" />
+        {icon === "check" ? (
+          <svg viewBox="0 0 24 24" fill="none" className="size-7" aria-hidden="true">
+            <path data-result-draw d="m6.5 12.5 3.6 3.6L17.5 8.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        ) : (
+          <Icon name="phone" className="size-6" />
+        )}
+      </div>
+      {title ? (
+        <Heading
+          ref={headingRef}
+          id={headingId}
+          tabIndex={-1}
+          data-result-item
+          className="text-h3 text-gradient mt-6 text-balance focus:outline-none"
+        >
+          {title}
+        </Heading>
+      ) : null}
+      <p
+        ref={leadRef}
+        tabIndex={title ? undefined : -1}
+        data-result-item
+        className={`${title ? "mt-3" : "mt-6"} text-lead text-pretty text-sand/80 focus:outline-none`}
+      >
+        {lead}
+      </p>
+      {children ? (
+        <div data-result-item className="mt-8">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}

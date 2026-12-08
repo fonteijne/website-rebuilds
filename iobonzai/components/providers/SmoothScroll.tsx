@@ -30,7 +30,9 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
       autoRaf: false, // aangedreven door gsap.ticker hieronder
       lerp: 0.1,
       syncTouch: false,
-      anchors: { offset: -88 }, // hoogte van de vaste header
+      // Anchor links: Lenis already subtracts the target's scroll-margin-top (88px in globals.css),
+      // so no extra offset here (that landed anchors 176px low).
+      anchors: true,
       stopInertiaOnNavigate: true,
     });
 
@@ -48,8 +50,24 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
   }, []);
 
   // Fonts kunnen na de eerste paint de layout verschuiven: één refresh zodra ze binnen zijn.
+  // Daarna: als de paginahoogte verandert (FAQ open/dicht, lazy beelden, formulierfouten)
+  // één gedebouncede refresh, zodat latere triggers niet te vroeg of te laat vuren.
   useEffect(() => {
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
+    let last = document.body.scrollHeight;
+    let timer = 0;
+    const ro = new ResizeObserver(() => {
+      const h = document.body.scrollHeight;
+      if (Math.abs(h - last) < 2) return;
+      last = h;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => ScrollTrigger.refresh(), 200);
+    });
+    ro.observe(document.body);
+    return () => {
+      ro.disconnect();
+      window.clearTimeout(timer);
+    };
   }, []);
 
   // Alleen bij een echte routewissel (niet bij mount: dat zou /#demo-deeplinks breken).

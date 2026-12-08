@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { gsap, useIdleGSAP, MQ } from "@/lib/gsap";
 
 /**
  * Subtle depth in the hero visual: the bonsai drifts slower than the mock while the hero
@@ -11,7 +11,7 @@ import { gsap, useGSAP, MQ } from "@/lib/gsap";
 export default function HeroParallax({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
-  useGSAP(
+  useIdleGSAP(
     () => {
       const el = ref.current;
       if (!el) return;
