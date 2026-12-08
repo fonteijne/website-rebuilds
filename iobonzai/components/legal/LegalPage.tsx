@@ -22,11 +22,28 @@ export function legalMetadata(slug: LegalSlug): Metadata {
     // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields,
     // including the image: a route-level openGraph drops the file-based opengraph-image.
     openGraph: { type: "website", locale: "en_US", siteName: site.name, url, title: ogTitle, description, images: [OG_IMAGE] },
-    twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description, images: [OG_IMAGE.url] },
+    twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description, images: [OG_IMAGE] },
   };
 }
 
 const normalize = (md: string) => plainText(md).toLowerCase();
+
+/**
+ * Scroll cue for the Markdown tables (lib/markdown renders each in a focusable, horizontally
+ * scrolling role=region). Pure CSS "scroll shadows": a faint sky glow sits at each edge of the
+ * visible area (attachment scroll) and an opaque cover in the region's own colour sits at each end
+ * of the content (attachment local). While more columns hide to the right (360px: the Annex 2
+ * "Location of data processing" column) the glow shows; at the end the cover hides it, and a table
+ * that fits shows nothing. --table-cover is night + 2% white, the colour of the former
+ * bg-white/[0.02], so nothing else changes. No JS, no layout shift; browsers without
+ * `background-attachment: local` simply show no cue.
+ */
+const TABLE_SCROLL_CUE = [
+  "[&_[role=region]]:[--table-cover:color-mix(in_srgb,var(--color-night)_98%,white)]",
+  "[&_[role=region]]:[--table-cue:color-mix(in_srgb,var(--color-sky)_35%,transparent)]",
+  // One literal per class (Tailwind scans the source text, so a class must not be split up).
+  "[&_[role=region]]:[background:linear-gradient(to_right,var(--table-cover)_50%,transparent)_left_center/2.5rem_100%_no-repeat_local,linear-gradient(to_left,var(--table-cover)_50%,transparent)_right_center/2.5rem_100%_no-repeat_local,radial-gradient(farthest-side_at_0_50%,var(--table-cue),transparent)_left_center/1.25rem_100%_no-repeat_scroll,radial-gradient(farthest-side_at_100%_50%,var(--table-cue),transparent)_right_center/1.25rem_100%_no-repeat_scroll,var(--table-cover)]",
+].join(" ");
 
 /**
  * Drop the document's own title when it repeats the page title (the page owns the h1).
@@ -103,7 +120,7 @@ export default async function LegalPage({ slug }: { slug: LegalSlug }) {
             </div>
           ) : null}
 
-          <article aria-labelledby="legal-title" className="min-w-0">
+          <article aria-labelledby="legal-title" className={`min-w-0 ${TABLE_SCROLL_CUE}`}>
             <Markdown blocks={body} />
             <p className="mt-14 border-t border-sand/10 pt-8">
               <a href="#legal-top" className="link-arrow min-h-11 text-[0.9375rem]">

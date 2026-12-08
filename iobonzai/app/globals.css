@@ -373,6 +373,21 @@
 .js :is([data-reveal], [data-reveal-item]):has(:target) {
   opacity: 1;
 }
+/*
+ * Use-case showcase (StickyShowcase), desktop: a deep link to an item (#geo-tracker, or an alias
+ * inside it such as #cms-intigration) shows that item's screenshot in the sticky frame before
+ * hydration, instead of the first one. Each figure is directly followed by its article. Not gated
+ * on .js, so it also works without JS; GSAP's inline opacities take over at idle.
+ */
+@media (min-width: 1024px) {
+  [data-showcase] > [data-shot]:has(+ [data-block]:target, + [data-block] :target) {
+    opacity: 1;
+  }
+  [data-showcase]:has(> [data-block]:not(:first-of-type):target, > [data-block]:not(:first-of-type) :target)
+    > [data-shot]:first-of-type {
+    opacity: 0;
+  }
+}
 
 /* Hero H1 (LCP): pure CSS, starts before hydration; never depends on GSAP. */
 @keyframes hero-rise {

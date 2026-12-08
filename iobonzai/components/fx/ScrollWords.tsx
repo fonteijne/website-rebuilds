@@ -13,9 +13,17 @@
  * - The element has `data-split`, so it is hidden only while JS runs and before the split
  *   (globals.css); both matchMedia branches set `autoAlpha: 1`. No JS or reduced motion:
  *   the full sentence at full opacity, no split.
+ * - Readability (WCAG 1.4.3, large text 3:1): unread words sit at 0.4 opacity (white at 0.4 is
+ *   ~3.7:1 on ink and night; 0.15 was ~1.6:1), and the scrub ends when the heading's bottom
+ *   reaches 70% of the viewport, so the sentence is fully lit while still in the lower part of
+ *   the screen instead of only once it has passed the middle.
  */
 import { useRef, type ElementType, type ReactNode } from "react";
-import { gsap, SplitText, useIdleGSAP, MQ } from "@/lib/gsap";
+import { SplitText } from "gsap/SplitText";
+import { gsap, useIdleGSAP, MQ } from "@/lib/gsap";
+
+// Registered here, not in lib/gsap.ts: only the home page splits text, so other routes don't load it.
+if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
 type Props = {
   as?: ElementType;
@@ -33,9 +41,9 @@ export default function ScrollWords({
   children,
   className = "",
   id,
-  baseOpacity = 0.15,
+  baseOpacity = 0.4,
   start = "top 80%",
-  end = "bottom 45%",
+  end = "bottom 70%",
 }: Props) {
   const ref = useRef<HTMLElement>(null);
 

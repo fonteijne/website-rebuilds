@@ -69,9 +69,11 @@ export default function DemoBand() {
                   {demoBand.cta.label}
                 </Button>
               </Magnet>
+              {/* text-balance: when the chip wraps (320-375, 1024) the lines split evenly instead of
+                  leaving a lone last word. */}
               <p className="chip text-sand/90">
                 <Icon name="check" className="size-4 shrink-0 text-cyan" />
-                {demoBand.reassurance}
+                <span className="text-balance">{demoBand.reassurance}</span>
               </p>
             </Reveal>
           </div>

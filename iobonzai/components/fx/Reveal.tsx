@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ElementType, type ReactNode } from "react";
-import { gsap, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { gsap, useGSAP, prefersReducedMotion, isDeepTarget } from "@/lib/gsap";
 import { observeOnce } from "@/lib/inview";
 
 type Props = {
@@ -26,7 +26,8 @@ type Props = {
  *   so setup only writes and never reads layout. The y offset is applied when the tween starts.
  * - Hidden with `opacity` (not `visibility`): links and buttons below the fold stay in the
  *   focus order and the screen-reader browse order; a focused item is revealed at once.
- * - No JS, reduced motion or a deep link (`:target`): everything is visible (globals.css).
+ * - No JS, reduced motion or a deep link (`:target`): everything is visible (globals.css). A deep
+ *   link after a client navigation (no `:target`) is caught by isDeepTarget() at mount.
  */
 export default function Reveal({ as: Tag = "div", children, className, id, y = 32, stagger = 0.08, ...rest }: Props) {
   const ref = useRef<HTMLElement>(null);
@@ -38,8 +39,9 @@ export default function Reveal({ as: Tag = "div", children, className, id, y = 3
       const items = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal-item]"));
       const targets: HTMLElement[] = items.length ? items : [root];
 
-      // Reduced motion, or a deep link into this block (#id): show it as is, no entrance.
-      if (prefersReducedMotion() || root.closest(":target") || root.querySelector(":target")) {
+      // Reduced motion, or a deep link into this block (#id; isDeepTarget also covers Next client
+      // navigations, where :target never matches): show it as is, no entrance.
+      if (prefersReducedMotion() || isDeepTarget(root)) {
         gsap.set([root, ...items], { opacity: 1 });
         return;
       }

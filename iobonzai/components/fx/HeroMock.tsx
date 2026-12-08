@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, ScrollTrigger, useGSAP, MQ } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
 import { hero } from "@/lib/content";
 import Logo from "@/components/ui/Logo";
 import Icon from "@/components/ui/Icon";
@@ -12,7 +12,11 @@ import Icon from "@/components/ui/Icon";
  * once when the hero is visible (gsap-skills: gsap-react, gsap-timeline, gsap-performance).
  *
  * - SSR renders the "start" state; elements that appear later are hidden only when JS runs
- *   (`[.js_&]:` variants), so without JS the mock is still a clean, readable UI.
+ *   (`[.js_&]:` variants), so without JS the mock is still a clean, readable UI. Because CSS
+ *   already hides them, the setup runs in an idle callback (useIdleGSAP), not in the hydration
+ *   commit; at desktop the intro just starts one idle callback later.
+ * - The whole intro is about 4 s of motion (WCAG 2.2.2: auto-playing motion under 5 s needs no
+ *   pause control): one glide to the picked model, capped typing time, a short answer phase.
  * - Reduced motion: jump to the final state, no movement.
  * - Transform/opacity only; the typing effect reveals pre-rendered characters (no text
  *   updates per frame, no React state).
@@ -49,7 +53,7 @@ export default function HeroMock() {
   // The model that gets picked in the animation (Anthropic, last item).
   const pickIndex = mock.models.length - 1;
 
-  useGSAP(
+  useIdleGSAP(
     () => {
       const el = root.current;
       if (!el) return;
@@ -81,13 +85,16 @@ export default function HeroMock() {
           setActive(pickIndex);
         };
 
-        if (reduce || played) {
+        // No `.js` gate (layout failsafe removed it: hydration took > 4 s): the hidden-start CSS no
+        // longer applies, so show the end state instead of an intro without its start state.
+        if (reduce || played || !document.documentElement.classList.contains("js")) {
           final();
           return reset;
         }
 
-        gsap.set(q("[data-late]"), { autoAlpha: 0, y: 10 });
-        gsap.set(q("[data-char]"), { autoAlpha: 0 });
+        // [data-char] and [data-late] start at opacity 0 via CSS (`[.js_&]:opacity-0`), so no
+        // gsap.set for them: the tweens below read that as their start value. Only the answer
+        // lines need a start transform (inside the hidden answer card, so nothing flashes).
         gsap.set(q("[data-line]"), { scaleX: 0, transformOrigin: "left center" });
 
         const tl = gsap.timeline({
@@ -97,27 +104,28 @@ export default function HeroMock() {
             played = true;
           },
         });
-        // 1. cursor glides over the model list, highlight follows (where the picker is shown)
+        // Timings keep the whole intro around 4 s (WCAG 2.2.2), see the header comment.
+        // 1. cursor glides to the picked model in one move, highlight follows (where the picker is shown)
         if (pickerVisible && highlight) {
-          tl.fromTo(q("[data-cursor]"), { autoAlpha: 0, x: 40, y: 10 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.6 }, 0.4);
-          for (let i = 1; i <= pickIndex; i++) {
-            tl.to(highlight, { y: offsetOf(i), duration: 0.32, ease: "power2.inOut" }, ">+0.12");
-            tl.to(q("[data-cursor]"), { y: offsetOf(i), duration: 0.32, ease: "power2.inOut" }, "<");
-          }
+          tl.fromTo(q("[data-cursor]"), { autoAlpha: 0, x: 40, y: 10 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.45 }, 0.3);
+          tl.to(highlight, { y: offsetOf(pickIndex), duration: 0.55, ease: "power2.inOut" }, ">+0.1");
+          tl.to(q("[data-cursor]"), { y: offsetOf(pickIndex), duration: 0.55, ease: "power2.inOut" }, "<");
           tl.add(() => setActive(pickIndex));
-          tl.to(q("[data-check]"), { scale: 1.25, duration: 0.15, yoyo: true, repeat: 1 }, "<");
-          tl.to(q("[data-cursor]"), { autoAlpha: 0, duration: 0.3 }, ">+0.2");
+          tl.to(q("[data-check]"), { scale: 1.25, duration: 0.12, yoyo: true, repeat: 1 }, "<");
+          tl.to(q("[data-cursor]"), { autoAlpha: 0, duration: 0.25 }, ">+0.1");
+          tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.15 }, "<");
         } else {
           tl.add(() => setActive(pickIndex), 0.3);
+          tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.15 }, ">");
         }
-        // 2. prompt types in
-        tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.2 }, ">");
-        tl.to(q("[data-char]"), { autoAlpha: 1, duration: 0.01, stagger: 0.035, ease: "none" }, ">");
+        // 2. prompt types in: at most ~1 s however long the prompt copy is
+        const typeStep = Math.min(0.022, 1 / Math.max(1, chars.length - 1));
+        tl.to(q("[data-char]"), { autoAlpha: 1, duration: 0.01, stagger: typeStep, ease: "none" }, ">");
         // 3. send → answer builds up
-        tl.to(q("[data-send]"), { scale: 0.86, duration: 0.12, yoyo: true, repeat: 1 }, ">+0.15");
-        tl.to(q("[data-answer]"), { autoAlpha: 1, y: 0, duration: 0.5 }, ">");
-        tl.to(q("[data-line]"), { scaleX: 1, duration: 0.7, stagger: 0.12, ease: "power2.out" }, "<+0.15");
-        tl.to(q("[data-tag]"), { autoAlpha: 1, y: 0, duration: 0.45, stagger: 0.1 }, ">-0.2");
+        tl.to(q("[data-send]"), { scale: 0.86, duration: 0.1, yoyo: true, repeat: 1 }, ">+0.1");
+        tl.fromTo(q("[data-answer]"), { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.4 }, ">");
+        tl.to(q("[data-line]"), { scaleX: 1, duration: 0.5, stagger: 0.07, ease: "power2.out" }, "<+0.1");
+        tl.fromTo(q("[data-tag]"), { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.06 }, ">-0.2");
 
         // Play once the mock is on screen; pause if it leaves before finishing.
         const st = ScrollTrigger.create({
@@ -152,7 +160,8 @@ export default function HeroMock() {
               <Logo variant="mark" className="size-5 text-sand" />
               <span className="text-sm font-bold text-sand">{mock.brand}</span>
             </div>
-            {/* Visibility must match PICKER_MQ. */}
+            {/* Visibility must match PICKER_MQ. sm → lg: rows are 8px tighter (gap-2 px-2) so the picked
+                "iO Bonzai Anthropic" + its check fit without an ellipsis; xl+ keeps the roomier spacing. */}
             <div className="relative hidden rounded-2xl bg-white/[0.045] p-2 ring-1 ring-sand/10 sm:block lg:hidden xl:block">
               <p className="px-2 pb-2 pt-1 text-xs text-sand/40">{mock.searchPlaceholder}</p>
               <ul className="relative">
@@ -165,7 +174,7 @@ export default function HeroMock() {
                     key={m.id}
                     data-model
                     data-active={i === 0 ? "" : undefined}
-                    className="group/m relative flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-[0.8rem] font-bold text-sand/70 data-[active]:text-sand"
+                    className="group/m relative flex h-10 items-center gap-2.5 rounded-xl px-2.5 text-[0.8rem] font-bold text-sand/70 data-[active]:text-sand sm:max-lg:gap-2 sm:max-lg:px-2"
                   >
                     <ModelIcon icon={m.icon} />
                     <span className="truncate">{m.label}</span>

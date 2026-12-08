@@ -15,7 +15,7 @@ export default function Footer() {
             <HomeLink href="/" aria-label={`${site.name} home`} className="inline-flex text-white">
               <Logo className="h-14 w-auto" />
             </HomeLink>
-            <p className="text-h3 text-gradient mt-6 max-w-sm">{footer.tagline}</p>
+            <p className="text-h3 text-gradient mt-6 max-w-sm text-balance">{footer.tagline}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               {/* The footer's one demo CTA; on /demo it scrolls to the form card instead. */}
               <DemoCtaLink href={cta.primary.href} className="btn btn-primary btn-sm">
@@ -45,13 +45,16 @@ export default function Footer() {
             <ul className="mt-5 space-y-3 text-sand/75">
               <li>
                 <a href={site.phoneHref} className="inline-flex items-center gap-2 transition-colors hover:text-white">
-                  <Icon name="phone" className="size-4" />
-                  {cta.expert.label}: {site.phone}
+                  <Icon name="phone" className="size-4 shrink-0" />
+                  {/* One flex item; the number itself never breaks (it split as "61 14" / "84"). */}
+                  <span>
+                    {cta.expert.label}: <span className="whitespace-nowrap">{site.phone}</span>
+                  </span>
                 </a>
               </li>
               <li>
                 <Link href={cta.contact.href} className="inline-flex items-center gap-2 transition-colors hover:text-white">
-                  <Icon name="mail" className="size-4" />
+                  <Icon name="mail" className="size-4 shrink-0" />
                   {cta.contact.label}
                 </Link>
               </li>
@@ -69,7 +72,7 @@ export default function Footer() {
         <div className="mt-8 flex flex-col gap-6 text-sm text-sand/60 lg:flex-row lg:items-center lg:justify-between">
           <p>
             {footer.copyright}{" "}
-            <a href={site.parent.url} className="underline decoration-sand/30 underline-offset-4 transition-colors hover:text-white" rel="noopener">
+            <a href={site.parent.url} className="whitespace-nowrap underline decoration-sand/30 underline-offset-4 transition-colors hover:text-white" rel="noopener">
               {footer.partOf}
             </a>
           </p>

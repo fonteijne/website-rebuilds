@@ -67,6 +67,7 @@ export default function DemoForm({ id, headingId }: Props = {}) {
   const toggleInterest = (value: string, on: boolean) => {
     setInterests((prev) => (on ? [...new Set([...prev, value])] : prev.filter((v) => v !== value)));
     if (form.errors.interests) form.setErrors((prev) => ({ ...prev, interests: undefined }));
+    form.clearAnnounce(); // an edit makes the error summary stale (same as the text fields)
   };
 
   const { status, errors, values } = form;
@@ -198,8 +199,8 @@ export default function DemoForm({ id, headingId }: Props = {}) {
 
         <fieldset className="min-w-0" aria-describedby={errors.interests ? interestsErrorId : undefined}>
           <legend className={labelClass}>
-            {f.interests}
-            <span className="ml-1.5 font-normal text-sand/60">{formCopy.optional}</span>
+            {f.interests}{" "}
+            <span className="font-normal text-sand/60">{formCopy.optional}</span>
           </legend>
           <div className="mt-1 flex flex-wrap gap-2">
             {demoForm.interests.map((it) => {
@@ -207,7 +208,7 @@ export default function DemoForm({ id, headingId }: Props = {}) {
               return (
                 <label
                   key={it.value}
-                  className="group relative inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-full border border-sand/15 bg-white/[0.04] py-2 pl-3.5 pr-4 text-[0.9375rem] font-bold leading-tight text-sand/80 transition-colors duration-200 hover:border-sand/35 hover:text-sand has-[:checked]:border-sky/70 has-[:checked]:bg-sky/[0.12] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky"
+                  className="group relative inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-full border border-sand/30 bg-white/[0.04] py-2 pl-3.5 pr-4 text-[0.9375rem] font-bold leading-tight text-sand/80 transition-colors duration-200 hover:border-sand/60 hover:text-sand has-[:checked]:border-sky/70 has-[:checked]:bg-sky/[0.12] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky"
                 >
                   <input
                     type="checkbox"

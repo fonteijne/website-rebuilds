@@ -10,10 +10,17 @@ import Icon from "@/components/ui/Icon";
 import HomeLink from "@/components/ui/HomeLink";
 import DemoCtaLink from "@/components/ui/DemoCtaLink";
 
+/** Makes everything outside the header inert while the menu is open (see the Header notes below). */
+function setPageInert(on: boolean) {
+  document.getElementById("main")?.toggleAttribute("inert", on);
+  document.querySelector("footer")?.toggleAttribute("inert", on);
+}
+
 /**
  * Fixed header with an always-visible demo CTA (also on mobile: research shows the best pages
  * keep the demo CTA in the sticky header). No React state per scroll: a ScrollTrigger toggles a
- * data attribute only when the value changes.
+ * data attribute only when the value changes, also after every refresh (resize, rotation, route
+ * change to a hash).
  *
  * The scrolled background + blur sit on their own layer, never on <header>: a backdrop-filter
  * (or filter/transform) on <header> makes it the containing block of the fixed #mobile-menu,
@@ -23,10 +30,11 @@ import DemoCtaLink from "@/components/ui/DemoCtaLink";
  * not an aria-modal dialog. The visible close control is the toggle in the header bar, outside
  * the panel: aria-modal hides it in screen readers that honour aria-modal (VoiceOver) and is
  * ignored by others. Instead the browser itself makes the menu modal for every AT, keyboard and
- * pointer: `inert` on <main>/<footer>, while the header bar (logo, CTA, close toggle) stays
- * reachable. Focus moves to the first menu link on open, Tab cycles through the visible header
- * controls, Esc closes and returns focus to the toggle, and Lenis is paused while open
- * (gsap-skills: gsap-react contextSafe for handlers).
+ * pointer: `inert` on <main>/<footer> (set one frame after opening, see the INP note below), while
+ * the header bar (logo, CTA, close toggle) stays reachable. Focus moves to the first menu link on
+ * open, Tab cycles through the visible header controls, Esc closes and returns focus to the toggle,
+ * and the page behind is locked while open: Lenis paused plus html[data-menu-open] (overflow: clip
+ * in globals.css, the lock under reduced motion) (gsap-skills: gsap-react contextSafe for handlers).
  */
 export default function Header() {
   const ref = useRef<HTMLElement>(null);
@@ -39,17 +47,23 @@ export default function Header() {
     () => {
       const el = ref.current;
       if (!el) return;
-      let scrolled = false;
+      let scrolled: boolean | null = null;
+      const sync = (y: number) => {
+        const next = y > 24;
+        if (next === scrolled) return;
+        scrolled = next;
+        el.toggleAttribute("data-scrolled", next);
+      };
       ScrollTrigger.create({
         start: 0,
         end: "max",
-        onUpdate: (self) => {
-          const next = self.scroll() > 24;
-          if (next === scrolled) return;
-          scrolled = next;
-          el.toggleAttribute("data-scrolled", next);
-        },
+        onUpdate: (self) => sync(self.scroll()),
+        // refresh() (resize, rotation, route change) scrolls to 0 to measure and fires onUpdate
+        // there; onRefresh runs once the real position is back, so re-read it then.
+        onRefresh: () => sync(window.scrollY),
       });
+      // Also right after mount (a reload or deep link lands mid-page).
+      sync(window.scrollY);
     },
     { scope: ref },
   );
@@ -80,34 +94,54 @@ export default function Header() {
     }
   });
 
-  const close = useCallback(() => setOpen(false), []);
+  // Passed to the header and menu links. With the menu open it releases the page synchronously,
+  // inside the click: the click then reaches Lenis' anchor handler (on window) with Lenis running
+  // (a stopped Lenis ignores "#section" links) and the browser's fragment navigation lands in an
+  // unlocked page with a <main> that is no longer inert. The effect below repeats this on commit
+  // (a no-op by then).
+  const close = useCallback(() => {
+    if (!open) return;
+    lenis?.start(); // before the attribute writes: start() reads the scroll position (layout)
+    document.documentElement.removeAttribute("data-menu-open");
+    setPageInert(false);
+    setOpen(false);
+  }, [open, lenis]);
 
   useEffect(() => {
     const root = document.documentElement;
-    const main = document.getElementById("main");
-    const footer = document.querySelector("footer");
-    animatePanel(open);
-    root.toggleAttribute("data-menu-open", open);
-    main?.toggleAttribute("inert", open);
-    footer?.toggleAttribute("inert", open);
-    if (open) {
-      lenis?.stop();
-      // Synchronous: the panel is display:flex and not inert by now (see animatePanel).
-      const first = panelRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])");
-      first?.focus();
-    } else {
-      lenis?.start();
+    if (!open) {
+      lenis?.start(); // first, as on open: it reads the scroll position before the writes below
+      animatePanel(false);
+      root.removeAttribute("data-menu-open");
+      setPageInert(false);
+      return;
     }
+    // INP: Lenis first (stop() reads the scroll position, a forced layout that is still cheap here),
+    // then the panel and the scroll lock on <html> (synchronous, also under reduced motion), then focus.
+    lenis?.stop();
+    animatePanel(true);
+    root.setAttribute("data-menu-open", "");
+    // Synchronous: the panel is display:flex and not inert by now (see animatePanel).
+    panelRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
+    // inert on <main>/<footer> restyles ~1800 elements (60-140 ms at 4x CPU, inside the click's
+    // frame it was most of the menu's INP). Set it after the panel's first paint instead: until
+    // then the full-screen panel takes the pointer and the Tab trap below keeps the keyboard in.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setPageInert(true));
+    });
     return () => {
-      main?.removeAttribute("inert");
-      footer?.removeAttribute("inert");
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      setPageInert(false);
     };
     // animatePanel is stable via contextSafe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lenis]);
 
   // Esc closes and returns focus to the toggle; Tab cycles through the visible header controls
-  // (logo, CTA, toggle) and the panel. The rest of the page is inert while open.
+  // (logo, CTA, toggle) and the panel. The rest of the page is inert while open (from the frame
+  // after opening; this trap already covers the keyboard before that).
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -184,7 +218,7 @@ export default function Header() {
             href={cta.expert.href}
             className="hidden items-center gap-2 rounded-full px-3 py-2 text-[0.95rem] text-sand/80 transition-colors hover:text-white xl:inline-flex"
           >
-            <Icon name="phone" className="size-4" />
+            <Icon name="phone" className="size-4 shrink-0" />
             <span>
               {cta.expert.label} <span className="sr-only">at</span>
               <span className="ml-1 font-bold text-sand">{cta.expert.value}</span>
@@ -242,9 +276,17 @@ export default function Header() {
           <DemoCtaLink href={cta.primary.href} onClick={close} className="btn btn-primary w-full">
             {cta.primary.label}
           </DemoCtaLink>
+          {/*
+            Below 400px only the number is visible (the label stays for screen readers): with it the
+            pill overflowed at 320 and squashed the icon up to 390. whitespace-normal: if a wider
+            font still does not fit, the label wraps instead of running past the border.
+          */}
           <a href={cta.expert.href} className="btn btn-ghost w-full">
-            <Icon name="phone" className="size-4" />
-            {cta.expert.label}: {cta.expert.value}
+            <Icon name="phone" className="size-4 shrink-0" />
+            <span className="whitespace-normal text-center">
+              <span className="max-[399px]:sr-only">{cta.expert.label}: </span>
+              <span className="whitespace-nowrap">{cta.expert.value}</span>
+            </span>
           </a>
           <p className="mt-2 text-center text-sm text-sand/60">{cta.reassurance}</p>
         </div>

@@ -24,11 +24,17 @@
  * accessibility tree). Reduced motion or a deep link: static.
  *
  * Before hydration ([data-reveal] on the root, see globals.css) the showcase is hidden. Without JS,
- * desktop CSS shows only the first screenshot in the frame and all text at full opacity.
+ * desktop CSS shows only the first screenshot in the frame (or, for a deep link to an item, that
+ * item's screenshot: [data-showcase] rules in globals.css) and all text at full opacity.
+ * A deep link that arrives by client navigation (no :target) un-hides the root synchronously at
+ * mount instead of waiting for the idle setup (isDeepTarget).
+ *
+ * Nudged screenshots (optical centring) are clipped by their own box, so the translated
+ * transparent canvas can never widen the page (it did at 420–720px).
  */
 import { Fragment, useRef, type CSSProperties } from "react";
 import Image, { type StaticImageData } from "next/image";
-import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP, useIdleGSAP, MQ, isDeepTarget } from "@/lib/gsap";
 import { brand } from "@/components/ui/BrandText";
 
 export type ShowcaseItem = {
@@ -108,6 +114,16 @@ export default function StickyShowcase({ items, className = "" }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const count = items.length;
 
+  // Deep link after a client navigation (pushState sets no :target, so the CSS shortcut misses
+  // it): show the root at once; the idle setup below skips the entrance for the same reason.
+  useGSAP(
+    () => {
+      const el = root.current;
+      if (el && isDeepTarget(el)) gsap.set(el, { autoAlpha: 1 });
+    },
+    { scope: root },
+  );
+
   useIdleGSAP(
     () => {
       const el = root.current;
@@ -127,12 +143,15 @@ export default function StickyShowcase({ items, className = "" }: Props) {
       };
 
       const mm = gsap.matchMedia();
-      mm.add({ desktop: MQ.desktop, mobile: "(max-width: 1023.98px)", reduce: MQ.reduce, small: MQ.small }, (ctx) => {
+      // `motion` per project convention (desktop/mobile already guarantee one matching condition).
+      const queries = { motion: MQ.motion, desktop: MQ.desktop, mobile: "(max-width: 1023.98px)", reduce: MQ.reduce, small: MQ.small };
+      mm.add(queries, (ctx) => {
         const { desktop, reduce, small } = ctx.conditions as Record<"desktop" | "reduce" | "small", boolean>;
         gsap.set(el, { autoAlpha: 1 });
         // Deep link to the section or to an item's own id (#geo-tracker): the showcase is already
-        // on screen (globals.css shows :target content before hydration), so no entrance.
-        const targeted = !!(el.closest(":target") || el.querySelector(":target"));
+        // on screen (globals.css shows :target content before hydration; after a client
+        // navigation the sync effect above does), so no entrance.
+        const targeted = isDeepTarget(el);
 
         if (!desktop) {
           // ---- Stacked cards: one-time fade-up, batched (figure, then its text). ----
@@ -235,6 +254,7 @@ export default function StickyShowcase({ items, className = "" }: Props) {
     <div
       ref={root}
       data-reveal
+      data-showcase
       className={`relative lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:grid-rows-[repeat(var(--rows),auto)] lg:gap-x-20 xl:gap-x-28 ${className}`}
       style={{ "--rows": count } as CSSProperties}
     >
@@ -274,7 +294,9 @@ export default function StickyShowcase({ items, className = "" }: Props) {
             } ${STICKY}`}
           >
             <FrameChrome className="lg:hidden" />
-            <div className="absolute inset-2 flex items-center justify-center p-5 sm:inset-3 sm:p-9 lg:p-10 xl:p-12">
+            {/* overflow-hidden: the nudge translates the image box past this padding; only its
+                transparent canvas leaves the box, and it must not widen the page (420–720px). */}
+            <div className="absolute inset-2 flex items-center justify-center overflow-hidden p-5 sm:inset-3 sm:p-9 lg:p-10 xl:p-12">
               <Image
                 src={item.image}
                 alt={item.alt}
@@ -306,7 +328,10 @@ export default function StickyShowcase({ items, className = "" }: Props) {
               <span aria-hidden="true" className="tabular-nums text-sky">
                 {pad(i + 1)} <span className="text-sand/70">/ {pad(count)}</span>
               </span>
-              <span aria-hidden="true" className="h-px w-8 bg-linear-to-r from-sand/40 to-sand/0" />
+              {/* Below 400px counter + divider + a long kicker don't fit on one line: without the
+                  divider they fit from 360, and at 320 the kicker wraps under the counter instead
+                  of leaving the divider dangling at the end of the first line. */}
+              <span aria-hidden="true" className="h-px w-8 bg-linear-to-r from-sand/40 to-sand/0 max-[399px]:hidden" />
               <span className="text-sand/85">{brand(item.kicker)}</span>
             </p>
             <h3 id={`${item.id}-title`} className="text-h3 text-gradient mt-4 text-balance sm:mt-5">

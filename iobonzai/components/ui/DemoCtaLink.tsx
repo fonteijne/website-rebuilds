@@ -40,5 +40,13 @@ export default function DemoCtaLink({ href, onClick, ...rest }: Props) {
     });
   };
 
-  return <Link {...rest} href={selfLink ? `#${CARD_ID}` : href} onClick={handleClick} />;
+  // On /demo no prefetch: the link points at the page that is already open (~4 KB of RSC).
+  return (
+    <Link
+      {...rest}
+      href={selfLink ? `#${CARD_ID}` : href}
+      prefetch={selfLink ? false : rest.prefetch}
+      onClick={handleClick}
+    />
+  );
 }

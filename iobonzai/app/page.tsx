@@ -18,6 +18,17 @@ import { faq, site } from "@/lib/content";
 export const metadata: Metadata = {
   title: { absolute: site.title },
   alternates: { canonical: "/" },
+  // Adds og:url. openGraph replaces the layout's object (shallow merge), so repeat the shared fields.
+  // No `images` on purpose: this page sits next to app/opengraph-image.jpg, and Next adds that
+  // colocated file whenever the page's openGraph has no `images` key (next/dist/docs, opengraph-image).
+  openGraph: {
+    type: "website",
+    locale: "en_US",
+    siteName: site.name,
+    url: "/",
+    title: site.ogTitle,
+    description: site.ogDescription,
+  },
 };
 
 /** FAQ rich results: same answers as the visible accordion. */

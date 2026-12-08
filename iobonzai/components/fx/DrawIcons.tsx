@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type ElementType, type ReactNode } from "react";
-import { gsap, useIdleGSAP, MQ } from "@/lib/gsap";
+import { gsap, useGSAP, useIdleGSAP, MQ, isDeepTarget } from "@/lib/gsap";
 import { observeOnce } from "@/lib/inview";
 
 type Props = {
@@ -26,10 +26,26 @@ type Parts = { strokes: SVGElement[]; accents: SVGElement[]; dots: SVGElement[] 
  *   draw starts.
  * - Reduced motion: nothing is hidden or animated, icons are fully drawn. No JS: [data-reveal]
  *   only hides once JS runs, so everything is visible.
+ * - Deep link into the section (/#security, also after a client navigation): the server-drawn
+ *   icons stay as they are. The root is shown at mount (not at idle) and the idle setup neither
+ *   hides nor redraws the items, so the visitor never sees the content blank out and come back.
  * - Callback animations are created through contextSafe, so a matchMedia change reverts them.
  */
 export default function DrawIcons({ as: Tag = "div", children, className }: Props) {
   const ref = useRef<HTMLElement>(null);
+  /** Deep link into this block at mount: no entrance at all (decided once, like Reveal). */
+  const targetRef = useRef(false);
+
+  // Synchronous, so a deep-linked root isn't hidden until the idle callback. Only a cheap check
+  // otherwise; the real setup stays in the idle callback below.
+  useGSAP(
+    () => {
+      const root = ref.current;
+      targetRef.current = isDeepTarget(root);
+      if (root && targetRef.current) gsap.set(root, { opacity: 1 });
+    },
+    { scope: ref },
+  );
 
   useIdleGSAP(
     () => {
@@ -42,7 +58,7 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
       mm.add({ motion: MQ.motion, reduce: MQ.reduce, small: MQ.small }, (context, contextSafe) => {
         const { reduce, small } = context.conditions as { motion: boolean; reduce: boolean; small: boolean };
         gsap.set(root, { opacity: 1 });
-        if (reduce || !items.length || !contextSafe) return;
+        if (reduce || !items.length || !contextSafe || targetRef.current) return;
 
         const parts = new Map<Element, Parts>();
         items.forEach((item) => {

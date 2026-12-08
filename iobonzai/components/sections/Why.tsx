@@ -31,7 +31,9 @@ const LAYOUT = [
  * - Reveal staggers the cards in (ScrollTrigger.batch, once).
  * - Illustrations are decorative (the text carries the meaning): alt="", aria-hidden, lazy,
  *   masked so they fade into the card. The sources are portrait with labels and logos up to
- *   their edges, so they are contained (never cropped) in a 4:3 box, with a soft edge mask.
+ *   their edges, so they are contained (never cropped), with a soft edge mask. Stacked and narrow
+ *   cards use a square box (max 22rem tall): a 4:3 box shrank the portrait art to ~55% of the
+ *   card width and its system labels to ~4.5px. Wide lg cards put the art beside the text.
  * Server component.
  */
 export default function Why() {
@@ -74,7 +76,7 @@ export default function Why() {
 
                 <div
                   aria-hidden
-                  className={`relative mt-auto aspect-[4/3] max-h-80 w-full ${
+                  className={`relative mt-auto aspect-square max-h-[22rem] w-full ${
                     wide ? "lg:mt-0 lg:aspect-auto lg:max-h-none lg:min-h-[22rem] lg:w-auto lg:flex-1" : ""
                   }`}
                 >

@@ -13,7 +13,11 @@ import { a11y, problem } from "@/lib/content";
 const NUMBER_GRADIENT =
   "[&>span:last-child]:bg-[linear-gradient(to_right,#fff,var(--color-blush))] [&>span:last-child]:bg-clip-text [&>span:last-child]:text-transparent";
 
-/** Split off the last word so the external-link arrow never wraps onto a line of its own. */
+/**
+ * Split off the last word so the external-link arrow never wraps onto a line of its own. The space
+ * before it is a no-break space inside the nowrap span: a plain space between the text and the
+ * span was dropped from Chrome's accessible name ("Index2024").
+ */
 const head = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf(" ")));
 const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 
@@ -44,7 +48,8 @@ export default function Problem() {
           lead={problem.body.join(" ")}
         />
 
-        <Reveal as="ul" className="mt-12 grid gap-4 sm:mt-14 md:grid-cols-3 md:gap-5" y={24} stagger={0.1}>
+        {/* Three columns from lg: at md (768) each card was ~214px wide and the labels ran to 8 lines. */}
+        <Reveal as="ul" className="mt-12 grid gap-4 sm:mt-14 md:gap-5 lg:grid-cols-3" y={24} stagger={0.1}>
           {problem.stats.map((stat) => (
             <li key={stat.label} data-reveal-item className="card relative flex flex-col overflow-hidden p-6 sm:p-7 lg:p-8">
               <div aria-hidden className="glow-cobalt pointer-events-none absolute -right-24 -top-28 size-64 opacity-35" />
@@ -61,8 +66,9 @@ export default function Problem() {
                   rel="noopener noreferrer"
                   className="group inline-block py-3 text-sm leading-snug text-sand/60 underline decoration-sand/30 underline-offset-4 transition-colors duration-300 hover:text-sky hover:decoration-sky/70"
                 >
-                  {head(stat.source)}{" "}
+                  {head(stat.source)}
                   <span className="whitespace-nowrap">
+                    {"\u00a0"}
                     {tail(stat.source)}
                     <Icon
                       name="arrow"

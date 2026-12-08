@@ -1,8 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { gsap, useGSAP, MQ, prefersReducedMotion } from "@/lib/gsap";
 import Icon from "@/components/ui/Icon";
 import { cta, demoForm, finalCta, formCopy, site } from "@/lib/content";
 
@@ -31,12 +40,14 @@ const timeoutSignal = (ms: number) =>
 /**
  * Inputs: 16px text (no iOS zoom), 48px+ high, dark fill, sky focus ring, red border when invalid.
  * Border at sand/40 keeps the field boundary ≥ 3:1 against the night card (WCAG 1.4.11).
+ * Focus looks the same on invalid fields (sky border + ring, ≥ 3:1): a red ring was only 2.1:1, and a
+ * failed submit moves focus into exactly that state. The red error text below still marks the field.
  */
 export const inputClass =
   "block w-full min-h-12 rounded-xl border border-sand/40 bg-white/[0.04] px-4 py-3 text-base leading-normal text-sand " +
   "placeholder:text-sand/40 transition-[border-color,background-color] duration-200 hover:border-sand/60 " +
   "focus:border-sky/80 focus:bg-white/[0.06] focus:ring-2 focus:ring-sky/45 focus-visible:outline-none " +
-  "aria-[invalid=true]:border-red-300/70 aria-[invalid=true]:focus:ring-red-300/35 sm:min-h-13";
+  "aria-[invalid=true]:border-red-300/70 aria-[invalid=true]:focus:border-sky/80 sm:min-h-13";
 
 export const labelClass = "mb-2 block text-[0.9375rem] font-bold leading-snug text-sand/90";
 
@@ -104,6 +115,15 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
     setAnnounce((prev) => (prev === msg ? `${msg}\u00a0` : msg));
   };
 
+  /**
+   * The summary describes the last submit: once the user edits, it is stale, so empty the live region
+   * (an empty update is not spoken; the next failed submit fills it again). For non-text controls
+   * (DemoForm's interest checkboxes) too.
+   */
+  const clearAnnounce = () => {
+    if (announce) setAnnounce("");
+  };
+
   const idFor = (name: string) => `${prefix}-${name}`;
   const errorIdFor = (name: string) => `${prefix}-${name}-error`;
 
@@ -118,6 +138,7 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
         const v = e.target.value;
         dirty.current.add(name);
         setValues((prev) => ({ ...prev, [name]: v }));
+        clearAnnounce();
         if (errors[name]) setErrors((prev) => ({ ...prev, [name]: check(name, v) }));
       },
       onBlur: () => {
@@ -194,7 +215,7 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
     }
   }
 
-  return { prefix, values, errors, setErrors, status, announce, formRef, bind, onSubmit, idFor, errorIdFor };
+  return { prefix, values, errors, setErrors, status, announce, clearAnnounce, formRef, bind, onSubmit, idFor, errorIdFor };
 }
 
 /* ---------- presentational pieces ---------- */
@@ -243,7 +264,14 @@ export function Field({
     <div className="min-w-0">
       <label htmlFor={id} className={labelClass}>
         {label}
-        {optional ? <span className="ml-1.5 font-normal text-sand/60">{formCopy.optional}</span> : null}
+        {/* A real space (not a margin): the accessible name reads "… question (optional)" and a wrapped
+            "(optional)" starts flush left. */}
+        {optional ? (
+          <>
+            {" "}
+            <span className="font-normal text-sand/60">{formCopy.optional}</span>
+          </>
+        ) : null}
       </label>
       {children}
       <FieldError id={errorId} message={error} />
@@ -261,10 +289,18 @@ export function Honeypot({ prefix }: { prefix: string }) {
   );
 }
 
+/**
+ * Keeps focus in the current field on mouse/touch press. Otherwise that field blurs on pointerdown, its
+ * error renders and pushes the button down before pointerup: the click lands next to it and is lost.
+ * onSubmit then validates every field, announces the errors and focuses the first invalid one.
+ */
+const keepFocus = (e: MouseEvent<HTMLButtonElement>) => e.preventDefault();
+
 export function SubmitButton({ sending, label, sendingLabel }: { sending: boolean; label: string; sendingLabel: string }) {
   return (
     <button
       type="submit"
+      onMouseDown={keepFocus}
       className="btn btn-primary w-full aria-disabled:cursor-progress"
       aria-busy={sending || undefined}
       aria-disabled={sending || undefined}
@@ -287,19 +323,45 @@ export function SubmitButton({ sending, label, sendingLabel }: { sending: boolea
   );
 }
 
-/** Send error: message, retry (re-submits with the kept values) and the phone number. */
+/**
+ * Send error: message, retry (re-submits with the kept values) and the phone number.
+ * It renders above the submit button and pushed that (focused) button out of view near the bottom
+ * edge, so on mount it scrolls itself into view (nearest edge, instant under reduced motion) and
+ * moves focus to "Try again". role=alert still announces it; the button also carries the message
+ * as its description, in case the focus change cuts the alert short.
+ */
 export function FormAlert({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
+
+  useEffect(() => {
+    // Only when focus is still in the form (or was lost when "Try again" unmounted while sending):
+    // don't pull back a visitor who moved on during the request.
+    const active = document.activeElement;
+    const form = ref.current?.closest("form");
+    if (active && active !== document.body && !form?.contains(active)) return;
+    retryRef.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, []);
+
   return (
-    <div role="alert" className="rounded-2xl border border-red-300/25 bg-red-400/[0.06] p-4 sm:p-5">
+    <div ref={ref} role="alert" className="rounded-2xl border border-red-300/25 bg-red-400/[0.06] p-4 sm:p-5">
       <p className="flex items-start gap-2.5 text-[0.9375rem] leading-snug text-sand/90">
         <svg viewBox="0 0 20 20" className="mt-0.5 size-4 shrink-0 text-red-300" fill="none" aria-hidden="true">
           <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.6" />
           <path d="M10 5.8v5.2M10 13.9v.1" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
-        <span>{message}</span>
+        <span id={messageId}>{message}</span>
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 pl-6.5">
-        <button type="submit" className="link-arrow min-h-11">
+        <button
+          ref={retryRef}
+          type="submit"
+          onMouseDown={keepFocus}
+          aria-describedby={messageId}
+          className="link-arrow min-h-11"
+        >
           {formCopy.retry}
         </button>
         <a href={site.phoneHref} className="link-arrow min-h-11">

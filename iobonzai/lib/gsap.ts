@@ -2,17 +2,21 @@
 
 /**
  * Eén plek waar GSAP-plugins worden geregistreerd; importeer gsap, ScrollTrigger,
- * SplitText en useGSAP altijd vanaf hier (gsap-skills: gsap-react, gsap-scrolltrigger,
+ * DrawSVGPlugin en useGSAP altijd vanaf hier (gsap-skills: gsap-react, gsap-scrolltrigger,
  * gsap-plugins). Voeg alleen plugins toe die echt gebruikt worden.
+ *
+ * Uitzondering: SplitText wordt alleen op de homepage gebruikt (SplitHeading, ScrollWords) en
+ * registreert zich in die modules zelf. Zo zit het niet in de gedeelde chunk die /demo,
+ * /get-in-touch en de juridische pagina's ook laden (gsap-performance). DrawSVG blijft hier:
+ * het formulier (form-kit) gebruikt het ook op /demo en /get-in-touch.
  */
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SplitText } from "gsap/SplitText";
 import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
 import { useGSAP } from "@gsap/react";
 
 if (typeof window !== "undefined") {
-  gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, DrawSVGPlugin);
+  gsap.registerPlugin(useGSAP, ScrollTrigger, DrawSVGPlugin);
   gsap.defaults({ ease: "power3.out", duration: 0.9 });
   // Adresbalk op telefoons: geen volledige refresh (sprong) bij elke richtingwissel.
   ScrollTrigger.config({ ignoreMobileResize: true });
@@ -84,4 +88,4 @@ export function useIdleGSAP(callback: IdleSetup, config: GSAPConfig) {
   }, config);
 }
 
-export { gsap, ScrollTrigger, SplitText, DrawSVGPlugin, useGSAP };
+export { gsap, ScrollTrigger, DrawSVGPlugin, useGSAP };

@@ -2,17 +2,23 @@
 
 /**
  * FloatingOrbs: the live site's "bubbles" (cyan ring, cobalt core, white sheen; pure CSS).
- * A GSAP yoyo timeline that only plays while its container is on screen (ScrollTrigger
- * onToggle) and never under reduced motion or below md.
+ * A GSAP timeline that only plays while its container is on screen (ScrollTrigger onToggle)
+ * and never under reduced motion or below md.
+ * Finite on purpose (WCAG 2.2.2: auto-playing motion longer than 5 s needs a pause control):
+ * each orb drifts out and back once (yoyo, repeat 1), about 4.4 s of on-screen time, and then
+ * rests in its CSS position.
  */
 import { useRef } from "react";
 import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
 
-/** Per-orb drift (px / deg / s): small, slow, out of phase so the trio never moves in sync. */
+/**
+ * Per-orb drift (px / deg / s): small, slow, out of phase so the trio never moves in sync.
+ * One out-and-back cycle is 2 × d, so the longest d (2.2) keeps the whole drift under 5 s.
+ */
 const DRIFT = [
-  { x: 5, y: -9, r: 10, d: 3.8 },
-  { x: -4, y: 7, r: -10, d: 4.6 },
-  { x: 6, y: -6, r: 8, d: 5.2 },
+  { x: 5, y: -9, r: 10, d: 2.2 },
+  { x: -4, y: 7, r: -10, d: 1.8 },
+  { x: 6, y: -6, r: 8, d: 2 },
 ];
 
 type OrbsProps = {
@@ -31,13 +37,14 @@ export default function FloatingOrbs({ orbs, className = "" }: OrbsProps) {
       const mm = gsap.matchMedia();
       // Orbs are display:none below md (CSS), so the loop only exists where they're visible.
       mm.add(`${MQ.motion} and (min-width: 768px)`, () => {
-        const tl = gsap.timeline({ paused: true, defaults: { ease: "sine.inOut", repeat: -1, yoyo: true } });
+        const tl = gsap.timeline({ paused: true, defaults: { ease: "sine.inOut", repeat: 1, yoyo: true } });
         gsap.utils.toArray<HTMLElement>("[data-orb]", el).forEach((orb, i) => {
           const d = DRIFT[i % DRIFT.length];
-          tl.to(orb, { x: d.x, y: d.y, duration: d.d }, 0).to(orb, { rotation: d.r, duration: d.d * 1.6 }, 0);
+          tl.to(orb, { x: d.x, y: d.y, rotation: d.r, duration: d.d }, 0);
         });
         // Play only while on screen; pause (not kill) off-screen so it resumes where it was.
-        ScrollTrigger.create({
+        // Once the drift has finished, the trigger has nothing left to do.
+        const st = ScrollTrigger.create({
           trigger: el,
           start: "top bottom",
           end: "bottom top",
@@ -46,6 +53,7 @@ export default function FloatingOrbs({ orbs, className = "" }: OrbsProps) {
             else tl.pause();
           },
         });
+        tl.eventCallback("onComplete", () => st.kill());
       });
       return () => mm.revert();
     },

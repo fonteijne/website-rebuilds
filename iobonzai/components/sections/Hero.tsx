@@ -13,10 +13,16 @@ import HeroParallax from "@/components/fx/HeroParallax";
  *   gets the CSS `.hero-line` keyframe (never GSAP) so the LCP is not held back by hydration.
  * - The bonsai visual is the brand image of iobonzai.com; it is the only `preload` image.
  * - HeroMock (client) recreates the real Bonzai Chat UI and animates once.
+ * - Short laptop viewports (1366x657, 1280x649 inside a browser): less top padding so the CTAs
+ *   stay above the fold.
  */
 export default function Hero() {
   return (
-    <section id="top" aria-labelledby="hero-title" className="relative overflow-hidden pt-28 sm:pt-32 lg:pt-36">
+    <section
+      id="top"
+      aria-labelledby="hero-title"
+      className="relative overflow-hidden pt-28 sm:pt-32 lg:pt-36 lg:[@media(max-height:720px)]:pt-28"
+    >
       {/* Atmosphere: faint grid + cobalt glow (radial gradients, no blur filters). */}
       <div aria-hidden className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[52rem] opacity-60" />
       <div
@@ -31,8 +37,12 @@ export default function Hero() {
             {hero.eyebrow}
           </p>
 
-          {/* lg+: own clamp so the designed 3-line break holds and the CTAs stay above the fold on laptops. */}
-          <h1 id="hero-title" className="text-display text-balance lg:text-[clamp(3.4rem,0.6rem+4.4vw,4.75rem)]">
+          {/* Own clamps so the designed 3-line break holds: below 376px (320-375 phones) and at lg+,
+              where it also keeps the CTAs above the fold on laptops. */}
+          <h1
+            id="hero-title"
+            className="text-display text-balance max-[23.5rem]:text-[clamp(2rem,10.6vw,2.6rem)] lg:text-[clamp(3.4rem,0.6rem+4.4vw,4.75rem)]"
+          >
             {hero.titleLines.map((line) => (
               <span key={line} className="hero-line text-gradient">
                 {line}
@@ -49,14 +59,18 @@ export default function Hero() {
                 <Icon name="arrow" className="btn-arrow size-[1.1em]" strokeWidth={2} />
               </Link>
             </Magnet>
-            <Link href={hero.secondary.href} className="btn btn-ghost w-full sm:w-auto">
+            {/* Same-page anchor: a plain <a>, not next/link, so "/" doesn't prefetch itself and the
+                native fragment navigation moves keyboard focus to #platform (Lenis anchors still
+                smooth-scroll it; html scroll-padding-top covers reduced motion). */}
+            <a href={hero.secondary.href} className="btn btn-ghost w-full sm:w-auto">
               <span>{hero.secondary.label}</span>
               <Icon name="arrow-down" className="size-[1.05em] text-sky" strokeWidth={2} />
-            </Link>
+            </a>
           </div>
           <p className="hero-fade mt-4 text-sm text-sand/65">{hero.reassurance}</p>
 
-          <ul className="hero-fade mt-10 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-sand/10 pt-7 sm:flex sm:flex-wrap sm:gap-x-7">
+          {/* Below 360px two columns are too narrow ("GDPR-by-" / "design"): one per row. */}
+          <ul className="hero-fade mt-10 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-sand/10 pt-7 max-[22.5rem]:grid-cols-1 sm:flex sm:flex-wrap sm:gap-x-7">
             {hero.trust.map((t) => (
               <li key={t.label} className="flex items-center gap-2.5 text-sm text-sand/80">
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/[0.04] text-sky ring-1 ring-sand/10">
@@ -68,8 +82,9 @@ export default function Hero() {
           </ul>
         </div>
 
-        {/* Visual: brand bonsai behind the animated product mock. */}
-        <HeroParallax className="relative mx-auto w-full max-w-[34rem] max-sm:mt-6 lg:max-w-none">
+        {/* Visual: brand bonsai behind the animated product mock. Phones: max-sm:mt-14 keeps the
+            crown >= 12px below the trust list at 320-430 (mt-12 left only ~10px at 320). */}
+        <HeroParallax className="relative mx-auto w-full max-w-[34rem] max-sm:mt-14 lg:max-w-none">
           <div data-parallax="tree" className="pointer-events-none absolute -inset-x-[18%] -top-[22%] bottom-[18%] sm:-top-[30%]">
             <Image
               src={images.heroBonzai}

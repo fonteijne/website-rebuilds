@@ -60,7 +60,8 @@ export default function DemoPage() {
         <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,35rem)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-14 xl:gap-x-24">
           {/* 1. Intro */}
           <header className="max-w-2xl lg:col-start-1 lg:row-start-1">
-            <p className="eyebrow">{hero.eyebrow}</p>
+            {/* Wraps at 320px: balanced lines with leading, so they don't touch (.eyebrow is line-height 1). */}
+            <p className="eyebrow text-balance leading-snug">{hero.eyebrow}</p>
             <h1 id="demo-title" className="text-h2 text-gradient mt-5 text-balance">
               {demoPage.title}
             </h1>

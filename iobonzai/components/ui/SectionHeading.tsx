@@ -24,7 +24,10 @@ export default function SectionHeading({ eyebrow, title, lead, id, align = "left
     <div className={`${center ? "mx-auto text-center" : ""} max-w-3xl ${className}`}>
       {eyebrow ? (
         <Reveal y={12}>
-          <p className="eyebrow mb-5">{brand(eyebrow)}</p>
+          {/* One flex item: brand() returns several nodes, and each would get .eyebrow's 0.6rem gap. */}
+          <p className="eyebrow mb-5">
+            <span>{brand(eyebrow)}</span>
+          </p>
         </Reveal>
       ) : null}
       <SplitHeading as={as} id={id} className="text-h2 text-gradient text-balance">

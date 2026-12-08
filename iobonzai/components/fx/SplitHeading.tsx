@@ -1,8 +1,12 @@
 "use client";
 
 import { useRef, type ElementType, type ReactNode } from "react";
-import { gsap, SplitText, useGSAP, prefersReducedMotion } from "@/lib/gsap";
+import { SplitText } from "gsap/SplitText";
+import { gsap, useGSAP, prefersReducedMotion, isDeepTarget } from "@/lib/gsap";
 import { observeOnce } from "@/lib/inview";
+
+// Registered here, not in lib/gsap.ts: only the home page splits text, so other routes don't load it.
+if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
 type Props = {
   as?: ElementType;
@@ -44,8 +48,9 @@ export default function SplitHeading({
     (_ctx, contextSafe) => {
       const el = ref.current;
       if (!el || !contextSafe) return;
-      // Reduced motion, or a deep link into this heading's section (#id): no split, just show.
-      if (prefersReducedMotion() || el.closest(":target")) {
+      // Reduced motion, or a deep link into this heading's section (#id, also after a client
+      // navigation, where :target never matches): no split, just show.
+      if (prefersReducedMotion() || isDeepTarget(el)) {
         gsap.set(el, { opacity: 1 });
         return;
       }

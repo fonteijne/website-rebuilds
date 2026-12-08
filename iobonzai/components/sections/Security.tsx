@@ -7,6 +7,10 @@ import Reveal from "@/components/fx/Reveal";
 import DrawIcons from "@/components/fx/DrawIcons";
 import { cta, security } from "@/lib/content";
 
+/** Split off the last word so the arrow wraps together with it (as in Problem.tsx). */
+const head = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf(" ")));
+const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
+
 /**
  * Square tile with a light gradient hairline, recreated from the live site's certification badges
  * (iconSquare): a faint sheen over an opaque ink-2 fill (padding-box) and a white → sky border (border-box).
@@ -79,7 +83,7 @@ export default function Security() {
                   {/* The EU star ring is made of small dots: a touch larger so it carries the same weight. */}
                 <Icon name={point.icon as IconName} className={point.icon === "eu" ? "size-7" : "size-6"} />
                 </span>
-                <h3 className="mt-5 text-lg font-bold leading-snug text-sand">{point.title}</h3>
+                <h3 className="mt-5 text-balance text-lg font-bold leading-snug text-sand">{point.title}</h3>
                 <p className="mt-2 text-pretty text-[0.9375rem] leading-relaxed text-sand/75">{point.body}</p>
               </li>
             ))}
@@ -87,9 +91,16 @@ export default function Security() {
         </div>
 
         <Reveal y={14} className="flex flex-col items-start gap-6 lg:col-span-5 lg:col-start-1 lg:row-start-2">
+          {/* One flex item with the arrow inline after the last word: when the label wraps (320px),
+              the arrow stays next to "agreement" instead of floating beside the two-line box. */}
           <Link href={security.dpa.href} className="link-arrow min-h-11">
-            <span>{security.dpa.label}</span>
-            <Icon name="arrow" className="size-4 shrink-0" strokeWidth={2} />
+            <span>
+              {head(security.dpa.label)}{" "}
+              <span className="whitespace-nowrap">
+                {tail(security.dpa.label)}
+                <Icon name="arrow" className="ml-1.5 inline-block size-4 align-[-0.15em]" strokeWidth={2} />
+              </span>
+            </span>
           </Link>
           <Button href={cta.primary.href}>{cta.primary.label}</Button>
         </Reveal>
