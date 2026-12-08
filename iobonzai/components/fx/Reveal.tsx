@@ -26,7 +26,7 @@ type Props = {
  *   so setup only writes and never reads layout. The y offset is applied when the tween starts.
  * - Hidden with `opacity` (not `visibility`): links and buttons below the fold stay in the
  *   focus order and the screen-reader browse order; a focused item is revealed at once.
- * - No JS or reduced motion: everything is visible (globals.css).
+ * - No JS, reduced motion or a deep link (`:target`): everything is visible (globals.css).
  */
 export default function Reveal({ as: Tag = "div", children, className, id, y = 32, stagger = 0.08, ...rest }: Props) {
   const ref = useRef<HTMLElement>(null);
@@ -38,7 +38,8 @@ export default function Reveal({ as: Tag = "div", children, className, id, y = 3
       const items = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal-item]"));
       const targets: HTMLElement[] = items.length ? items : [root];
 
-      if (prefersReducedMotion()) {
+      // Reduced motion, or a deep link into this block (#id): show it as is, no entrance.
+      if (prefersReducedMotion() || root.closest(":target")) {
         gsap.set([root, ...items], { opacity: 1 });
         return;
       }

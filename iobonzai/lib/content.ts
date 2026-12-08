@@ -37,7 +37,7 @@ export const site = {
 
 export const cta = {
   primary: { label: "Book my demo", href: "/demo" },
-  header: { label: "Book a demo", href: "/demo" },
+  header: { label: "Book my demo", href: "/demo" },
   contact: { label: "Get in touch", href: "/get-in-touch" },
   expert: { label: "Talk to an expert", href: site.phoneHref, value: site.phone },
   /** From /demo "What can you expect?" and the homepage demo block. */
@@ -98,14 +98,18 @@ export const hero = {
 
 export const clients = {
   title: "Brands we’re proud to build iO Bonzai with",
-  /** w/h = SVG viewBox (aspect ratio); files in public/img/logos. */
+  /**
+   * w/h = SVG viewBox (aspect ratio); files in public/img/logos.
+   * scale = optical correction: compact marks with small type (PoA, Sibelga, BIV) read smaller
+   * than bold wordmarks at the same height.
+   */
   logos: [
-    { name: "Port of Antwerp", file: "client-port-of-antwerp.svg", w: 120, h: 53 },
-    { name: "Essent", file: "client-essent.svg", w: 119, h: 26 },
-    { name: "Miele", file: "client-miele.svg", w: 139, h: 34 },
-    { name: "Sibelga", file: "client-sibelga.svg", w: 119, h: 55 },
-    { name: "Plopsa", file: "client-plopsa.svg", w: 120, h: 45 },
-    { name: "BIV", file: "client-biv.svg", w: 73, h: 73 },
+    { name: "Port of Antwerp", file: "client-port-of-antwerp.svg", w: 120, h: 53, scale: 1.3 },
+    { name: "Essent", file: "client-essent.svg", w: 119, h: 26, scale: 1 },
+    { name: "Miele", file: "client-miele.svg", w: 139, h: 34, scale: 1 },
+    { name: "Sibelga", file: "client-sibelga.svg", w: 119, h: 55, scale: 1.3 },
+    { name: "Plopsa", file: "client-plopsa.svg", w: 120, h: 45, scale: 1 },
+    { name: "BIV", file: "client-biv.svg", w: 73, h: 73, scale: 1.35 },
   ],
 };
 
@@ -132,7 +136,7 @@ export const problem = {
     {
       value: 48,
       suffix: "%",
-      label: "admit entering non-public company information into GenAI tools",
+      label: "of privacy and security professionals admit entering non-public company information into GenAI tools",
       source: "Cisco Data Privacy Benchmark 2024",
       href: "https://newsroom.cisco.com/c/r/newsroom/en/us/a/y2024/m01/organizations-ban-use-of-generative-ai-over-data-privacy-security-cisco-study.html",
     },
@@ -250,7 +254,7 @@ export const useCases = {
       id: "bonzai-chat",
       kicker: "Bonzai Chat & Assistants",
       title: "A trusted AI-sidekick for everyday work",
-      body: "Generic AI tools create inconsistent output, data risk and uneven adoption. Bonzai Chat is a secure company GPT, aligned with your brand, policies and teams.",
+      body: "Bonzai Chat is a secure company GPT, aligned with your brand, policies and teams.",
       image: "useChat",
       alt: "Bonzai Chat interface with a model picker for iO Bonzai, Assistants, OpenAI, Google and Anthropic models",
     },
@@ -266,7 +270,7 @@ export const useCases = {
       id: "io-search",
       kicker: "iO Search",
       title: "Intent-based search for your website or internal knowledge base.",
-      body: "While traditional search forces users to guess the right keywords, iO Search removes friction by understanding intent and context. This way, users get relevant answers instead of lists of results.",
+      body: "No more guessing the right keywords: iO Search understands intent and context, so users get relevant answers instead of lists of results.",
       image: "useSearch",
       alt: "iO Search contextual search field",
     },
@@ -302,7 +306,7 @@ export const demoBand = {
     "Bonzai connects strategy, creativity and technology into one AI platform. But the real difference becomes clear when you see it working.",
     "In a short demo we’ll show how teams use Bonzai to create, manage and scale content, campaigns and experiences.",
   ],
-  reassurance: "30 minute walkthrough. No obligation.",
+  reassurance: "30-minute walkthrough. No obligation.",
   cta: { label: "Book my demo", href: "/demo" },
 };
 
@@ -348,7 +352,7 @@ export const why = {
     {
       audience: "For marketing",
       title: "Ready-made AI for real marketing tasks",
-      body: "Ready-to-use AI agents for GEO, content operations, conversational search, campaigns and more. Built to accelerate marketing performance, without losing control.",
+      body: "Ready-to-use agents for GEO, content and campaigns, so marketing teams move faster without losing control.",
       image: "reasonModels",
     },
     {
@@ -390,11 +394,11 @@ export const builtByIo = {
   columns: [
     {
       title: "Built by iO",
-      body: "iO Bonzai is part of iO and is developed by a dedicated product and engineering team within iO. The platform is continuously improved through ongoing R&D investments in AI, data integration, security, and automation.",
+      body: "A dedicated product and engineering team within iO, with ongoing R&D in AI, data integration, security and automation.",
     },
     {
       title: "Extended for your processes",
-      body: "On top of the Bonzai platform, iO develops custom AI agents and workflows tailored to specific business processes, with a strong focus on user and customer experience.",
+      body: "Custom AI agents and workflows on top of the platform, tailored to your business processes.",
     },
   ],
   footnote: "Validated through real-world use cases across multiple industries.",
@@ -428,6 +432,16 @@ export const faq = {
     {
       q: "Is our data used to train AI models?",
       a: "No. Customer data is never used to train models. iO Bonzai is EU-hosted and designed for regulated environments, with ISO-certified processes and GDPR alignment.",
+    },
+    {
+      q: "Where is our data processed, and by whom?",
+      a: "iO Bonzai runs on Microsoft Azure OpenAI, AWS Bedrock and Google Cloud. According to Annex 2 of our data processing agreement, data is processed in the EU, in Ireland and Luxembourg. The agreement lists every sub-processor and is updated when that list changes.",
+      link: { label: "See the sub-processors", href: "/bonzai-data-processing#annex-2-list-of-sub-processors" },
+    },
+    {
+      q: "Who owns our prompts and outputs?",
+      a: "iO claims no ownership over the generated output, nor over your input, as set out in our terms. Outputs can be subject to the licensing terms of the underlying AI tools, which the terms also describe.",
+      link: { label: "Read the terms", href: "/terms-conditions#intellectual-property" },
     },
     {
       q: "How does iO Bonzai handle security and compliance?",
@@ -493,7 +507,7 @@ export const demoForm = {
   interests: [
     { value: "chat", label: "Bonzai Chat" },
     { value: "geo", label: "GEO Tracker" },
-    { value: "search", label: "AI Search" },
+    { value: "search", label: "iO Search" },
     { value: "cms", label: "CMS Integration" },
     { value: "hubspot", label: "HubSpot Integration" },
   ],
@@ -520,7 +534,7 @@ export const contactForm = {
   success: { title: "Thank you, we’ll be in touch soon.", body: "Your message has been sent." },
   error: "Something went wrong while sending. Please try again or call us directly.",
   fallback: "Our contact form is not connected yet. Call us directly:",
-  demoNudge: { text: "Want to see the platform?", label: "Book a 30-minute demo", href: "/demo" },
+  demoNudge: { text: "Want to see the platform?", label: "Book my demo", href: "/demo" },
   privacyLead: "Read how we handle personal data in our",
 };
 
@@ -548,6 +562,8 @@ export const demoPage = {
   lead: "Book your personal demo and explore how your organization can move faster with AI, without losing control over brand quality, cost or compliance.",
   expectTitle: "What can you expect?",
   proofTitle: "Brands we help succeed with AI",
+  /** The live /demo shows these three under proofTitle (names as in clients.logos). */
+  proofLogos: ["Plopsa", "Port of Antwerp", "Miele"],
 };
 
 /* ------------------------------------------------------------------ */

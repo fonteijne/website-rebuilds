@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { brand } from "@/components/ui/BrandText";
 import SplitHeading from "@/components/fx/SplitHeading";
 import Reveal from "@/components/fx/Reveal";
 
@@ -23,7 +24,7 @@ export default function SectionHeading({ eyebrow, title, lead, id, align = "left
     <div className={`${center ? "mx-auto text-center" : ""} max-w-3xl ${className}`}>
       {eyebrow ? (
         <Reveal y={12}>
-          <p className="eyebrow mb-5">{eyebrow}</p>
+          <p className="eyebrow mb-5">{brand(eyebrow)}</p>
         </Reveal>
       ) : null}
       <SplitHeading as={as} id={id} className="text-h2 text-gradient text-balance">

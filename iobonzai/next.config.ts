@@ -16,6 +16,11 @@ const config: NextConfig = {
     deviceSizes: [480, 640, 828, 1080, 1280, 1600, 1920],
     minimumCacheTTL: 2678400,
   },
+  // The live site's og:url for /demo and /get-in-touch; keeps old links and shares working.
+  // Next keeps the query string (e.g. ?hsLang=en).
+  async redirects() {
+    return [{ source: "/book-a-demo", destination: "/demo", permanent: true }];
+  },
   async headers() {
     return [
       {

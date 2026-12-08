@@ -31,7 +31,8 @@ export default function Hero() {
             {hero.eyebrow}
           </p>
 
-          <h1 id="hero-title" className="text-display text-balance">
+          {/* lg+: own clamp so the designed 3-line break holds and the CTAs stay above the fold on laptops. */}
+          <h1 id="hero-title" className="text-display text-balance lg:text-[clamp(3.4rem,0.6rem+4.4vw,4.75rem)]">
             {hero.titleLines.map((line) => (
               <span key={line} className="hero-line text-gradient">
                 {line}
@@ -68,7 +69,7 @@ export default function Hero() {
         </div>
 
         {/* Visual: brand bonsai behind the animated product mock. */}
-        <HeroParallax className="relative mx-auto w-full max-w-[34rem] lg:max-w-none">
+        <HeroParallax className="relative mx-auto w-full max-w-[34rem] max-sm:mt-6 lg:max-w-none">
           <div data-parallax="tree" className="pointer-events-none absolute -inset-x-[18%] -top-[22%] bottom-[18%] sm:-top-[30%]">
             <Image
               src={images.heroBonzai}
@@ -77,10 +78,10 @@ export default function Hero() {
               fetchPriority="high"
               quality={75}
               sizes="(min-width: 1024px) 46vw, 110vw"
-              className="hero-fade h-full w-full object-contain opacity-90"
+              className="hero-fade h-full w-full object-contain opacity-90 max-sm:object-top"
             />
           </div>
-          <div data-parallax="mock" className="relative mt-[38%] sm:mt-[30%] lg:mt-[26%]">
+          <div data-parallax="mock" className="relative mt-[48%] sm:mt-[30%] lg:mt-[26%]">
             <HeroMock />
           </div>
         </HeroParallax>

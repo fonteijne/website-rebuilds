@@ -4,7 +4,7 @@ import { band } from "@/lib/content";
 
 /**
  * Decorative typographic band between Use cases and the demo band (aria-hidden: the words are
- * brand claims already stated elsewhere on the page). Two giant rows: an outlined one and a
+ * brand claims already stated elsewhere on the page). Two giant rows: a faint ghost one and a
  * gradient one, moving in opposite directions only while the page scrolls (ScrollBand).
  *
  * Each row repeats the word sequence COPIES times: at the clamp's maximum size one sequence is
@@ -13,10 +13,12 @@ import { band } from "@/lib/content";
  */
 const COPIES = 2;
 
-/** Row 1: outline only. -webkit-text-stroke is inherited by the words. */
+/**
+ * Row 1: ghost type as a faint fill. A text stroke showed the variable font's overlapping
+ * glyph contours (a box inside the "e", seams in n/b/a/d).
+ */
 const OUTLINE: CSSProperties = {
-  color: "transparent",
-  WebkitTextStroke: "1px rgba(235, 232, 227, 0.35)",
+  color: "rgb(235 232 227 / 0.08)",
 };
 
 /** Small four-point star, cobalt to cyan (clip-path on a gradient: no font glyph needed). */

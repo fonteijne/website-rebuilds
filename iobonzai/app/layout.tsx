@@ -4,6 +4,7 @@ import "./globals.css";
 import SmoothScroll from "@/components/providers/SmoothScroll";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
+import { LogoSprite } from "@/components/ui/Logo";
 import { site } from "@/lib/content";
 import { BASE_URL, INDEXABLE } from "@/lib/seo";
 
@@ -55,14 +56,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={manrope.variable} suppressHydrationWarning>
       <head>
-        {/* Before first paint: mark that JS runs, so [data-reveal]/[data-split] only start hidden then. */}
-        <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('js')" }} />
+        {/*
+          Before first paint: mark that JS runs, so [data-reveal]/[data-split] only start hidden then.
+          Failsafe: if the app has not hydrated after 4 s (blocked or failed JS), drop the class so
+          all content shows. SmoothScroll sets data-fx on <html> when it mounts.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "var d=document.documentElement;d.classList.add('js');setTimeout(function(){if(!d.hasAttribute('data-fx'))d.classList.remove('js')},4000)",
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
       </head>
       <body className="grain min-h-dvh bg-night font-sans text-sand">
+        <LogoSprite />
         <a
           href="#main"
           className="sr-only z-[100] rounded-full bg-cobalt px-5 py-3 font-bold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"

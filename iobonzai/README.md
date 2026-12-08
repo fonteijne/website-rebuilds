@@ -22,21 +22,22 @@ npm run analyze    # bundle analysis (Next 16 no longer prints sizes after build
 | `/get-in-touch` | Contact form |
 | `/privacy-policy`, `/terms-conditions`, `/cookie-policy`, `/bonzai-data-processing` | Legal pages, text copied verbatim from the live site (`content/legal/*.md`) |
 
-Old anchors keep working: `#bonzai-chat`, `#geo-tracker`, `#cms-intigration` (sic, the live site's spelling) and friends.
+`/book-a-demo` (the live site's og:url for the demo and contact pages) redirects permanently to `/demo`. Old anchors keep working: `#bonzai-chat`, `#geo-tracker`, `#cms-intigration` (sic, the live site's spelling) and friends.
 
 ## Structure
 
 - `lib/content.ts`: **all copy** (hero, sections, FAQ, form labels, footer, legal page titles). Components contain no copy.
 - `lib/images.ts`: static image imports for `next/image` (dimensions + blur placeholders). Source files in `images/`.
-- `lib/gsap.ts`: the only place where GSAP plugins are registered, plus the shared `MQ` media queries for `gsap.matchMedia()`.
-- `lib/seo.ts`: `BASE_URL` and the `INDEXABLE` switch.
+- `lib/gsap.ts`: the only place where GSAP plugins are registered, plus the shared `MQ` media queries for `gsap.matchMedia()` and `useIdleGSAP` (sets up below-the-fold ScrollTriggers in an idle callback, so hydration stays short).
+- `lib/inview.ts`: `observeOnce`, the IntersectionObserver used for one-shot reveals (Reveal, SplitHeading, CountUp, DrawIcons) instead of a ScrollTrigger per element.
+- `lib/seo.ts`: `BASE_URL`, the `INDEXABLE` switch and `OG_IMAGE` (routes that set their own `openGraph` must repeat it).
 - `lib/mail.ts`: Resend REST call used by the form routes.
 - `components/providers/SmoothScroll.tsx`: Lenis driven by `gsap.ticker`, synced with ScrollTrigger; not started under `prefers-reduced-motion`; touch stays native.
 - `components/sections/*`: one server component per page section, in page order (see below).
 - `components/fx/*`: small client components with the motion (adapted React Bits patterns: Reveal/ScrollReveal, SplitText heading, CountUp, Magnet, SpotlightCard, ScrollVelocity-style band), each with a reduced-motion branch.
-- `components/ui/*`: Button, Icon (inline SVG set), Logo (inline brand logo), SectionHeading.
+- `components/ui/*`: Button, Icon (inline SVG set), Logo (one SVG `<symbol>` in the layout via `LogoSprite`, every logo is a `<use>`), SectionHeading, `brand()` (keeps "iO" lower-case in upper-case labels), HomeLink/DemoCtaLink (no self-prefetch of `/`; on `/demo` the demo CTAs scroll to the form).
 - `components/layout/*`: Header (sticky, always-visible demo CTA, accessible mobile menu with focus trap and Esc) and Footer.
-- `components/demo/*`: DemoForm and ContactForm (client-side validation, honeypot, error states).
+- `components/demo/*`: DemoForm and ContactForm on a shared `form-kit.tsx` (validation, honeypot, error summary announced to screen readers, result panel, phone fallback).
 - `app/api/demo`, `app/api/contact`: form endpoints (server-side validation, origin check, minimum fill time).
 
 ## Page structure and why (sales-page research)
@@ -88,9 +89,9 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 ## Performance and accessibility
 
 - Hero H1 animates with CSS only (not blocked by JS) and the hero image is the only preloaded image; everything else is lazy.
-- Motion uses only `transform`/`opacity` (plus DrawSVG), one ticker (GSAP drives Lenis), `once: true` reveals and `ScrollTrigger.batch` for lists; scrubbed effects only on desktop.
+- Motion uses only `transform`/`opacity` (plus DrawSVG), one ticker (GSAP drives Lenis), one-shot reveals on an IntersectionObserver (staggered per frame, like `ScrollTrigger.batch`), and ScrollTriggers created in an idle callback; scrubbed effects only on desktop.
 - `prefers-reduced-motion`: Lenis off, all content visible and static.
-- Without JavaScript all content stays visible (`.js` class gate on reveal styles).
+- Without JavaScript all content stays visible (`.js` class gate on reveal styles). If JS loads but the app hasn't hydrated after 4 s, the gate is removed again, and deep links (`/#faq`) show their section without an entrance.
 - Landmarks, skip link, one `h1`, one `h2` per section, WAI-ARIA tabs, native `<details>` FAQ, focus trap + Esc in the mobile menu, form errors announced via `aria-live`.
 
 ## Open questions for iO (before go-live)
@@ -98,7 +99,7 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 1. Real metrics, testimonials (name, role, company, photo, permission) and at least one case study. The page has none on purpose until they exist.
 2. Permission to show the client logos (Port of Antwerp, Essent, Miele, Sibelga, BIV, Plopsa).
 3. ISO 27001: certificate holder and scope (does it cover the Bonzai platform?).
-4. Hosting: cloud provider, EU region(s), sub-processors, retention.
+4. Hosting: the DPA (Annex 2) names Azure OpenAI, AWS Bedrock and Google Cloud in the EU, Ireland and Luxembourg; the FAQ now says so and links to it. Still open: which provider/region per customer, and retention.
 5. "Never used to train models": the mechanism per model provider.
 6. Model list: the copy names ChatGPT, Gemini and Claude; the logos also show Mistral and DeepSeek. Which are offered?
 7. EU AI Act wording (legal sign-off).

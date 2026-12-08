@@ -24,14 +24,16 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
   const [lenis, setLenis] = useState<Lenis | null>(null);
 
   useEffect(() => {
+    // Tells the failsafe in app/layout.tsx that the app hydrated (keep the .js reveal styles).
+    document.documentElement.setAttribute("data-fx", "");
     if (prefersReducedMotion()) return;
 
     const instance = new Lenis({
       autoRaf: false, // aangedreven door gsap.ticker hieronder
       lerp: 0.1,
       syncTouch: false,
-      // Anchor links: Lenis already subtracts the target's scroll-margin-top (88px in globals.css),
-      // so no extra offset here (that landed anchors 176px low).
+      // Anchor links: Lenis already subtracts html's scroll-padding-top (88px in globals.css) and
+      // the target's own scroll-margin-top, so no extra offset here (that landed anchors 176px low).
       anchors: true,
       stopInertiaOnNavigate: true,
     });
@@ -76,8 +78,20 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
-    lenis?.scrollTo(0, { immediate: true, force: true });
-    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
+    // With a hash (e.g. /#faq from a subpage) Next has already scrolled to the target natively;
+    // Lenis picks that position up. Only reset to the top for plain route changes.
+    const hash = window.location.hash;
+    if (!hash) lenis?.scrollTo(0, { immediate: true, force: true });
+    const id = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+      if (!hash || !lenis) return;
+      // Safety net: re-align after the refresh in case pin spacing shifted the layout.
+      const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (el) {
+        lenis.resize();
+        lenis.scrollTo(el, { immediate: true, force: true });
+      }
+    });
     return () => cancelAnimationFrame(id);
   }, [pathname, lenis]);
 

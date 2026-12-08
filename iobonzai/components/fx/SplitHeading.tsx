@@ -44,7 +44,8 @@ export default function SplitHeading({
     (_ctx, contextSafe) => {
       const el = ref.current;
       if (!el || !contextSafe) return;
-      if (prefersReducedMotion()) {
+      // Reduced motion, or a deep link into this heading's section (#id): no split, just show.
+      if (prefersReducedMotion() || el.closest(":target")) {
         gsap.set(el, { opacity: 1 });
         return;
       }

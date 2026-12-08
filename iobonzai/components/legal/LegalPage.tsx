@@ -7,6 +7,7 @@ import Reveal from "@/components/fx/Reveal";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import { cta, demoBand, finalCta, legalPages, legalUi, site, type LegalSlug } from "@/lib/content";
+import { OG_IMAGE } from "@/lib/seo";
 import { Markdown, outline, parseMarkdown, plainText, type MdBlock, type OutlineItem } from "@/lib/markdown";
 
 /** Shared metadata for the legal routes (same shape as /demo and /get-in-touch). */
@@ -18,10 +19,10 @@ export function legalMetadata(slug: LegalSlug): Metadata {
     title,
     description,
     alternates: { canonical: url },
-    // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields.
-    // No `images`: the root opengraph-image.jpg keeps applying.
-    openGraph: { type: "website", locale: "en_US", siteName: site.name, url, title: ogTitle, description },
-    twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description },
+    // openGraph/twitter replace the layout's objects (shallow merge), so repeat the shared fields,
+    // including the image: a route-level openGraph drops the file-based opengraph-image.
+    openGraph: { type: "website", locale: "en_US", siteName: site.name, url, title: ogTitle, description, images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", site: "@io_digital", title: ogTitle, description, images: [OG_IMAGE.url] },
   };
 }
 
