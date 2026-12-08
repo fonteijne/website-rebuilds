@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ComponentProps, MouseEvent } from "react";
 import { useLenis } from "@/components/providers/SmoothScroll";
 import { prefersReducedMotion } from "@/lib/gsap";
+import { isOpenPage } from "@/components/ui/HomeLink";
 
 /** Contract with app/demo/page.tsx: the form card and its focusable (tabIndex -1) heading. */
 const CARD_ID = "demo-card";
@@ -20,7 +21,7 @@ type Props = Omit<ComponentProps<typeof Link>, "href"> & { href: string };
 export default function DemoCtaLink({ href, onClick, ...rest }: Props) {
   const pathname = usePathname();
   const lenis = useLenis();
-  const selfLink = pathname === href;
+  const selfLink = isOpenPage(pathname, href);
 
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(e);
@@ -28,8 +29,8 @@ export default function DemoCtaLink({ href, onClick, ...rest }: Props) {
     // Modified clicks keep their native behaviour (open /demo#demo-card in a new tab).
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    // Next frame: a click in the open mobile menu first closes it (Lenis started again, <main> no
-    // longer inert), otherwise the scroll is ignored and the heading cannot take focus.
+    // Next frame: a click in the open mobile menu first closes it (Lenis started again, page no
+    // longer aria-hidden), otherwise the scroll is ignored.
     requestAnimationFrame(() => {
       const card = document.getElementById(CARD_ID);
       if (!card) return;
@@ -40,7 +41,8 @@ export default function DemoCtaLink({ href, onClick, ...rest }: Props) {
     });
   };
 
-  // On /demo no prefetch: the link points at the page that is already open (~4 KB of RSC).
+  // On /demo no prefetch: the link points at the page that is already open (~4 KB of RSC). Same
+  // rule as HomeLink/PageLink. Elsewhere /demo keeps its viewport prefetch (the conversion path).
   return (
     <Link
       {...rest}

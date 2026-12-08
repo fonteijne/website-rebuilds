@@ -2,8 +2,7 @@
 
 /**
  * SiloDiagram: the signature before/after visual of the Problem section,
- * "From AI silos to one AI layer" (gsap-skills: gsap-react, gsap-timeline,
- * gsap-scrolltrigger, gsap-plugins (DrawSVG), gsap-performance).
+ * "From AI silos to one AI layer" (gsap-skills: gsap-react, gsap-timeline, gsap-performance).
  *
  * One paused timeline runs from BEFORE (silo chips scattered, tilted and dimmed, each with a
  * warning dot and a dashed line to nowhere, plus the "before" labels) to AFTER (the chips settle
@@ -11,35 +10,47 @@
  * appear with check marks).
  *
  * - The server HTML is the AFTER state: without JS and with reduced motion it is the finished picture.
- * - Drivers: desktop (MQ.desktop + motion) scrubs with scroll (scrub 0.6, no pin); smaller screens
- *   play it once when half of the stage is in view. If the stage is scrolled past while it plays,
- *   the playhead tween just finishes off-screen (jumping to the end with tl.progress(1) rendered
- *   every remaining tween inside one scroll event: a 60-100 ms frame on a phone fling).
- *   The segmented toggle tweens the playhead with
- *   tl.tweenTo(); its first use kills the scroll driver for the rest of the session, so the user
- *   stays in control. Reduced motion: the toggle jumps instantly (progress 0/1). Deep link into the
- *   section (isDeepTarget at mount, also after a client navigation): the stage is shown at mount
- *   and keeps the finished picture, no scroll driver (the toggle still animates).
- * - Lazy (gsap-performance): the timeline (~25 tweens, CSS reads and measuring) is built when the
- *   stage comes within one viewport of the screen (IntersectionObserver), not in the load window.
- *   One viewport ahead, so the BEFORE state is in place before the stage scrolls into view.
- * - Connectors: non-scaling strokes (crisp on the stretched viewBox) made DrawSVG re-measure every
- *   line on every frame (getScreenCTM + getBBox, a forced layout per tick). Their screen length is
- *   measured once per build instead and the dash is tweened directly (same look: drawn from the hub).
+ * - Driver (all widths): play once (~2 s) when the stage's top passes 65% of the viewport. The
+ *   desktop scroll scrub is gone: re-rendering ~60 elements on every scroll tick made #problem the
+ *   jankiest part of the page (47% long frames at 4x CPU), so per CLAUDE.md it was simplified.
+ *   If the stage is scrolled past while it plays, the playhead tween just finishes off-screen. If it
+ *   is already above the viewport when the timeline is built (a page opened below the diagram), it
+ *   jumps to the finished picture once, in that IntersectionObserver task, with no play trigger.
+ *   The segmented toggle tweens the playhead with tl.tweenTo(); its first use stops the scroll
+ *   driver for the rest of the session, so the user stays in control.
+ * - Reduced motion or a deep link into the section (isDeepTarget at mount, also after a client
+ *   navigation): nothing is built on scroll. The stage shows the server picture (AFTER); the
+ *   timeline is built only when the toggle is used (reduced motion: the toggle jumps, progress 0/1).
+ * - Lazy, off the scroll path (gsap-performance): an IntersectionObserver 2.5 viewports ahead
+ *   schedules the build in an idle callback (onIdle, 500 ms timeout); a second one 20% below the
+ *   viewport builds synchronously for fast flings. Whichever runs first cancels the other.
+ * - Cheap build (~25 ms at 4x CPU on a phone, was ~90; desktop ~170): nothing is measured.
+ *   Transforms are parsed for all targets first (the only layout-dependent reads). The BEFORE state
+ *   is written by a few grouped sets, so GSAP reads and writes per group instead of per element
+ *   (each read after a write forced a style recalc); the tweens are plain .to() from that state.
+ *   (fromTo with immediateRender:false was no option: rewinding to BEFORE, as the toggle does,
+ *   reverts tweens that start after 0 to their pre-tween values, i.e. AFTER.)
+ *   Connectors grow from the hub by tweening the line end (x2/y2, in the viewBox units of the
+ *   stretched SVG): identical to a dash reveal (the gradient is in user space) and resize-proof,
+ *   without measuring line lengths. (pathLength does not normalise dashes of non-scaling strokes in
+ *   Chromium, so no dash there.) Check marks get pathLength="1" and a dashoffset tween in 0..1
+ *   units (no DrawSVG getBBox).
  * - Positions are % of the stage. Each chip sits in a full-stage "track" layer that moves with
- *   xPercent/yPercent, i.e. percent of the stage: resize-safe, no measuring, transform only.
- *   Elements GSAP transforms never carry Tailwind translate/rotate classes (GSAP would bake those
- *   into px); centring lives on a separate positioner element.
- * - Only transform, opacity and stroke dashes (connectors, check marks) animate. React state
- *   changes only when the playhead crosses 50% (aria-pressed + legend emphasis), never per frame.
+ *   xPercent/yPercent, i.e. percent of the stage, and tilts/scales/fades around the chip's centre
+ *   (transform-origin = the chip's AFTER position): one layer per silo while it moves, resize-safe,
+ *   no measuring, transform only. Elements GSAP transforms never carry Tailwind translate/rotate
+ *   classes (GSAP would bake those into px); centring lives on a separate positioner element.
+ * - Only transform, opacity, the connector ends and the check-mark dashes animate. Fewer layers
+ *   during the play: small items that fade and shift (labels, outcome points) stay 2D (force3D:
+ *   false), the chip halos only fade (no scale). React state changes only when the playhead
+ *   crosses 50% (aria-pressed + legend), never per frame.
  * - The stage is aria-hidden; the before/after meaning is in the visible lists next to it.
  */
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Icon from "@/components/ui/Icon";
 import Logo from "@/components/ui/Logo";
 import { brand } from "@/components/ui/BrandText";
-import { gsap, ScrollTrigger, useGSAP, useIdleGSAP, MQ, isDeepTarget } from "@/lib/gsap";
-import { observeOnce } from "@/lib/inview";
+import { gsap, useGSAP, useIdleGSAP, MQ, isDeepTarget, onIdle, prefersReducedMotion } from "@/lib/gsap";
 
 type Pt = readonly [x: number, y: number];
 type Slot = { before: Pt; after: Pt; tilt: number };
@@ -123,105 +134,140 @@ type Props = {
 
 type Q = (selector: string) => HTMLElement[];
 
-/** Dash for a connector that hides it entirely (zero dash, endless gap). */
-const NO_DASH = "0px,99999px";
+/** IntersectionObserver margins (bottom inset) of the lazy build and of the play-once driver. */
+const BUILD_AHEAD = "0px 0px 250% 0px"; // idle build, 2.5 viewports ahead
+const BUILD_NOW = "0px 0px 20% 0px"; // synchronous fallback for a fast fling
+const PLAY_AT = "0px 0px -35% 0px"; // play once the stage's top passes 65% of the viewport
+
+const isAbove = (e: IntersectionObserverEntry) => e.boundingClientRect.bottom < (e.rootBounds?.top ?? 0);
 
 /**
- * On-screen length of each connector line. The viewBox is 100 x 100 stretched over the SVG box
- * (preserveAspectRatio none), and dashes of non-scaling strokes are in screen px, so one layout
- * read of the SVG box is enough (+1 px so a finished dash always covers the line end).
+ * One IntersectionObserver notification for `el`: the first time it is within `rootMargin`, or
+ * already above it. Like observeOnce (lib/inview.ts), but hands over the entry, so the caller can
+ * tell "entered" from "already scrolled past" without a layout read.
  */
-function screenLengths(svg: Element | undefined, lines: Element[]) {
-  const box = svg?.getBoundingClientRect();
-  const sx = (box?.width ?? 0) / 100;
-  const sy = (box?.height ?? 0) / 100;
-  const n = (el: Element, attr: string) => Number(el.getAttribute(attr)) || 0;
-  return new Map(lines.map((l) => [l, Math.hypot((n(l, "x2") - n(l, "x1")) * sx, (n(l, "y2") - n(l, "y1")) * sy) + 1]));
+function watchOnce(el: Element, rootMargin: string, onHit: (entry: IntersectionObserverEntry) => void) {
+  const io = new IntersectionObserver(
+    (entries) => {
+      const hit = entries.find((e) => e.isIntersecting || isAbove(e));
+      if (!hit) return;
+      io.disconnect();
+      onHit(hit);
+    },
+    { rootMargin },
+  );
+  io.observe(el);
+  return () => io.disconnect();
 }
 
 /** BEFORE → AFTER as one paused timeline. Built per breakpoint (inside gsap.matchMedia). */
 function buildTimeline(q: Q, layout: Layout, wide: boolean, onUpdate: () => void) {
   const slot = (i: number) => layout.slots[i % layout.slots.length];
   const lines = `[data-lines="${wide ? "wide" : "compact"}"]`;
-  // Measure first, before the fromTo's below write their start states (no read-after-write).
   const glowLines = q(`${lines} [data-line-glow]`);
   const solidLines = q(`${lines} [data-line]`);
-  const length = screenLengths(q(lines)[0], [...glowLines, ...solidLines]);
-  const dashTo = (_i: number, el: Element) => `${length.get(el) ?? 0}px,99999px`;
+  const tracks = q("[data-track]");
+  const tails = q("[data-tail]");
+  const warns = q("[data-warn]");
+  const oks = q("[data-ok]");
+  const glow = q("[data-hub-glow]");
+  const hub = q("[data-hub]");
+  const ring = q("[data-ring]");
+  const halos = q("[data-halo]");
+  const indicator = q("[data-indicator]");
+  const indicatorOn = q("[data-indicator-on]");
+  const beforeLabels = wide ? q("[data-before-label]") : [];
+  const afterPoints = wide ? q("[data-after-point]") : [];
+  const checks = wide ? q("[data-after-point] [data-draw]") : [];
+
+  // Reads first: GSAP parses each element's computed transform once (layout-dependent), for all
+  // targets before anything else is written. Its parse also sets the individual translate/rotate/
+  // scale properties to "none" (a write per element, so the next element's read would force a style
+  // recalc): written up front for all of them, those become no-ops. None of these targets uses them.
+  const transformed = [...tracks, ...glow, ...hub, ...ring, ...indicator, ...beforeLabels, ...afterPoints];
+  transformed.forEach(({ style }) => (style.translate = style.rotate = style.scale = "none"));
+  transformed.forEach((t) => gsap.getProperty(t, "x"));
+
   const tl = gsap.timeline({ paused: true, defaults: { ease: "power3.inOut" }, onUpdate });
 
+  // BEFORE, written once now with a few sets that each cover many elements: GSAP reads a set's
+  // current values and then writes them, so every set costs one forced style recalc (staggered
+  // fromTo's read and wrote per element: ~30 of them, 100+ ms at 4x CPU). The tweens below are
+  // plain .to(): their start values are this state, read when they first render (in GSAP's tick).
+  const before = (targets: Element[], vars: gsap.TweenVars) => {
+    if (targets.length) tl.set(targets, { ...vars, immediateRender: true }, 0);
+  };
+  // One element per silo: the stage-sized track moves (percent of the stage) and tilts, scales and
+  // dims around the chip's centre (its transform-origin is the chip's AFTER position). First: GSAP
+  // reads the computed transform-origin here, which needs layout, so before any transform is written.
+  before(tracks, {
+    xPercent: (i: number) => slot(i).before[0] - slot(i).after[0],
+    yPercent: (i: number) => slot(i).before[1] - slot(i).after[1],
+    rotation: (i: number) => slot(i).tilt,
+    scale: 0.92,
+    opacity: 0.72,
+    transformOrigin: (i: number) => `${slot(i).after[0]}% ${slot(i).after[1]}%`,
+  });
+  // Visible only in BEFORE: tails, warning dots, labels. Visible only in AFTER: check dots, halos, indicator fill.
+  const shownBefore = new Set<Element>([...tails, ...warns, ...beforeLabels]);
+  before([...shownBefore, ...oks, ...halos, ...indicatorOn], { autoAlpha: (_i: number, el: Element) => (shownBefore.has(el) ? 1 : 0) });
+  // Pop-ins: hidden and scaled down (glow, hub, ripple ring) or shifted down (outcome points).
+  const pop = new Map<Element, readonly [scale: number, y: number]>([
+    ...glow.map((el) => [el, [0.7, 0]] as const),
+    ...hub.map((el) => [el, [0.6, 0]] as const),
+    ...ring.map((el) => [el, [0.75, 0]] as const),
+    ...afterPoints.map((el) => [el, [1, 10]] as const),
+  ]);
+  before([...pop.keys()], { autoAlpha: 0, scale: (_i: number, el: Element) => pop.get(el)![0], y: (_i: number, el: Element) => pop.get(el)![1] });
+  const [hx, hy] = layout.hub;
+  before([...glowLines, ...solidLines], { attr: { x2: hx, y2: hy } }); // attributes: no style read
+  // Check marks in dash units 0..1 (pathLength 1), whatever their rendered size: a "1px,2px" dash
+  // covers the whole mark; offset 1 hides it, round caps included.
+  checks.forEach((c) => c.setAttribute("pathLength", "1"));
+  before(checks, { strokeDasharray: "1px,2px", strokeDashoffset: "1px" });
+  before(indicator, { xPercent: -100 });
+
   // 1. The chaos fades: dashed tails and (md+) the warning labels.
-  tl.fromTo(q("[data-tail]"), { opacity: 1 }, { opacity: 0, duration: 0.35, ease: "power1.in" }, 0);
-  if (wide) {
-    tl.fromTo(
-      q("[data-before-label]"),
-      { autoAlpha: 1, y: 0 },
-      { autoAlpha: 0, y: -10, duration: 0.4, stagger: 0.05, ease: "power2.in" },
-      0,
-    );
-  }
+  tl.to(tails, { opacity: 0, duration: 0.35, ease: "power1.in" }, 0);
+  if (wide) tl.to(beforeLabels, { autoAlpha: 0, y: -10, duration: 0.4, stagger: 0.05, ease: "power2.in", force3D: false }, 0);
 
   // 2. The silos travel into the ring and straighten up.
-  tl.fromTo(
-    q("[data-track]"),
-    {
-      xPercent: (i: number) => slot(i).before[0] - slot(i).after[0],
-      yPercent: (i: number) => slot(i).before[1] - slot(i).after[1],
-    },
-    { xPercent: 0, yPercent: 0, duration: 1.1, stagger: 0.05 },
-    0.1,
-  );
-  tl.fromTo(
-    q("[data-chip]"),
-    { rotation: (i: number) => slot(i).tilt, scale: 0.92, opacity: 0.72 },
-    { rotation: 0, scale: 1, opacity: 1, duration: 1.1, stagger: 0.05 },
-    0.1,
-  );
-  tl.fromTo(q("[data-warn]"), { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "none" }, 0.6);
-  tl.fromTo(q("[data-ok]"), { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 0.9);
+  tl.to(tracks, { xPercent: 0, yPercent: 0, rotation: 0, scale: 1, opacity: 1, duration: 1.1, stagger: 0.05 }, 0.1);
+  tl.to(warns, { opacity: 0, duration: 0.3, ease: "none" }, 0.6);
+  tl.to(oks, { autoAlpha: 1, duration: 0.3, ease: "none" }, 0.9);
 
   // 3. The hub lights up, with one ripple.
-  // Glows also scale: GSAP then composites them (3D) while they tween, instead of repainting big gradients.
-  tl.fromTo(q("[data-hub-glow]"), { opacity: 0, scale: 0.7 }, { opacity: HUB_GLOW_OPACITY, scale: 1, duration: 1, ease: "power2.out" }, 0.55);
-  tl.fromTo(q("[data-hub]"), { autoAlpha: 0, scale: 0.6 }, { autoAlpha: 1, scale: 1, duration: 0.75, ease: "back.out(1.6)" }, 0.6);
-  const ring = q("[data-ring]");
-  tl.fromTo(ring, { scale: 0.75 }, { scale: 1.5, duration: 0.9, ease: "power2.out" }, 0.8);
-  tl.fromTo(ring, { opacity: 0 }, { opacity: 0.75, duration: 0.3, ease: "power1.out" }, 0.8);
-  tl.to(ring, { opacity: 0, duration: 0.6, ease: "power1.in" }, 1.1);
+  // The big glow also scales: GSAP then composites it (3D) while it tweens, instead of repainting a big gradient.
+  tl.to(glow, { autoAlpha: HUB_GLOW_OPACITY, scale: 1, duration: 1, ease: "power2.out" }, 0.55);
+  tl.to(hub, { autoAlpha: 1, scale: 1, duration: 0.75, ease: "back.out(1.6)" }, 0.6);
+  tl.to(ring, { scale: 1.5, duration: 0.9, ease: "power2.out" }, 0.8);
+  tl.to(ring, { autoAlpha: 0.75, duration: 0.3, ease: "power1.out" }, 0.8);
+  tl.to(ring, { autoAlpha: 0, duration: 0.6, ease: "power1.in" }, 1.1);
 
   // 4. Solid connectors draw from the hub to every silo; the silos pick up a cobalt halo.
   // The connector SVG spans the stage: give it its own layer only while lines draw, so each frame
   // re-rasters just the lines and not the grid and glow underneath (temporary will-change).
   tl.set(q(lines), { willChange: "transform" }, 0.95);
   tl.set(q(lines), { willChange: "auto" }, 1.95);
-  // Same timing and ease as the former drawSVG "0%" → "100%": the dash grows from the hub (x1, y1).
+  // Same timing and ease as the former drawSVG "0%" → "100%": each line grows from the hub (x1, y1)
+  // to its silo. The end values are the server attributes, so the finished picture is untouched.
   const draw = { duration: 0.6, stagger: 0.06, ease: "power2.out" };
-  tl.fromTo(glowLines, { strokeDasharray: NO_DASH }, { ...draw, strokeDasharray: dashTo }, 1);
-  tl.fromTo(solidLines, { strokeDasharray: NO_DASH }, { ...draw, strokeDasharray: dashTo }, 1);
-  // Drawn: no dash at all, so a later resize (longer lines) never leaves a finished line short.
-  tl.set([...glowLines, ...solidLines], { strokeDasharray: "none" }, 1 + draw.duration + draw.stagger * (solidLines.length - 1));
-  tl.fromTo(
-    q("[data-halo]"),
-    { opacity: 0, scale: 0.8 },
-    { opacity: HALO_OPACITY, scale: 1, duration: 0.5, stagger: 0.05, ease: "power1.out" },
-    1.2,
-  );
+  const lineEnd = { x2: (i: number) => slot(i).after[0], y2: (i: number) => slot(i).after[1] };
+  tl.to(glowLines, { ...draw, attr: lineEnd }, 1);
+  tl.to(solidLines, { ...draw, attr: lineEnd }, 1);
+  // Fade only: a scale would give each small halo its own layer for the length of the tween.
+  tl.to(halos, { autoAlpha: HALO_OPACITY, duration: 0.5, stagger: 0.05, ease: "power1.out" }, 1.2);
 
   // 5. (md+) Outcome points appear, their check marks draw in.
   if (wide) {
-    tl.fromTo(
-      q("[data-after-point]"),
-      { autoAlpha: 0, y: 10 },
-      { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.08, ease: "power2.out" },
-      1.35,
-    );
-    tl.fromTo(q("[data-after-point] [data-draw]"), { drawSVG: "0%" }, { drawSVG: "100%", duration: 0.4, stagger: 0.08, ease: "power1.out" }, 1.5);
+    tl.to(afterPoints, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.08, ease: "power2.out", force3D: false }, 1.35);
+    tl.to(checks, { strokeDashoffset: "0px", duration: 0.4, stagger: 0.08, ease: "power1.out" }, 1.5);
   }
 
-  // The toggle indicator follows the whole playhead (linear), so it tracks scrub and tweenTo alike.
+  // The toggle indicator follows the whole playhead (linear), so it tracks the play and tweenTo alike.
   const end = tl.duration();
-  tl.fromTo(q("[data-indicator]"), { xPercent: -100 }, { xPercent: 0, duration: end, ease: "none" }, 0);
-  tl.fromTo(q("[data-indicator-on]"), { opacity: 0 }, { opacity: 1, duration: end, ease: "none" }, 0);
+  tl.to(indicator, { xPercent: 0, duration: end, ease: "none" }, 0);
+  tl.to(indicatorOn, { autoAlpha: 1, duration: end, ease: "none" }, 0);
   return tl;
 }
 
@@ -238,8 +284,8 @@ export default function SiloDiagram({
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
-  /** The scroll driver (scrub trigger on desktop, play-once trigger below). */
-  const triggerRef = useRef<ScrollTrigger | null>(null);
+  /** Stops the play-once scroll driver (its IntersectionObserver), if it hasn't fired yet. */
+  const playRef = useRef<(() => void) | null>(null);
   /** The running playhead tween (tweenTo / delayed start), so a new command or a breakpoint change can stop it. */
   const driverRef = useRef<gsap.core.Tween | null>(null);
   /** The user's explicit choice; once set, scroll no longer drives the diagram (kept across breakpoint changes). */
@@ -247,7 +293,9 @@ export default function SiloDiagram({
   const reducedRef = useRef(false);
   /** Deep link into this section at mount (decided once): finished picture, no scroll driver. */
   const targetRef = useRef(false);
-  /** Builds the timeline now (normally the stage's IntersectionObserver does), e.g. for an early toggle. */
+  /** The play-once driver has started (or jumped to the end): a rebuild (breakpoint change) shows the result. */
+  const playedRef = useRef(false);
+  /** Builds the timeline now (normally the stage's IntersectionObservers do), e.g. for an early toggle. */
   const buildRef = useRef<(() => void) | null>(null);
   const afterRef = useRef(true);
   const [after, setAfter] = useState(true);
@@ -271,6 +319,8 @@ export default function SiloDiagram({
       const el = root.current;
       if (!el) return;
       const q: Q = (selector) => gsap.utils.toArray<HTMLElement>(selector, el);
+      const stage = q("[data-stage]")[0];
+      if (!stage) return;
 
       /** Mirror the 50% point into React state (aria-pressed, legend). Fires on a crossing only. */
       const sync = (progress: number) => {
@@ -282,66 +332,79 @@ export default function SiloDiagram({
 
       const mm = gsap.matchMedia();
       let built = false;
+      let stopAhead = () => {};
+      let stopNow = () => {};
+      let cancelIdle: (() => void) | null = null;
       const build = () => {
         if (built) return;
         built = true;
-        stop();
+        stopAhead();
+        stopNow();
+        cancelIdle?.();
         // `motion` is listed so one condition always matches (matchMedia only calls back on a match).
-        mm.add({ motion: MQ.motion, reduce: MQ.reduce, wide: WIDE_MQ, desktop: MQ.desktop }, setup);
+        mm.add({ motion: MQ.motion, reduce: MQ.reduce, wide: WIDE_MQ }, setup);
+      };
+      const buildSoon = () => {
+        cancelIdle ??= onIdle(build, 500);
       };
 
       const setup = (ctx: gsap.Context) => {
-        const { reduce, wide, desktop } = ctx.conditions as Record<"motion" | "reduce" | "wide" | "desktop", boolean>;
-        const stage = q("[data-stage]");
+        const { reduce, wide } = ctx.conditions as Record<"motion" | "reduce" | "wide", boolean>;
+        // Shown first: a write to this ancestor after the reads below would force a recalc of the whole stage.
         gsap.set(stage, { autoAlpha: 1 });
-
         const tl = buildTimeline(q, wide ? WIDE : COMPACT, wide, () => sync(tl.progress()));
         tlRef.current = tl;
         reducedRef.current = reduce;
 
         // Deep link into this section (#problem): the stage is already visible, so don't rewind
         // it to BEFORE for an entrance; the toggle still plays the story.
-        if (reduce || targetRef.current || choiceRef.current !== null) {
-          // Reduced motion or deep link: the finished picture (or the user's pick). No scroll drivers.
+        if (reduce || targetRef.current || choiceRef.current !== null || playedRef.current) {
+          // Reduced motion, deep link or already played: the finished picture (or the user's pick).
+          // No scroll driver.
           tl.progress(choiceRef.current ?? 1);
-        } else if (desktop) {
-          triggerRef.current = ScrollTrigger.create({
-            trigger: stage[0],
-            start: "top 65%",
-            end: "center 40%",
-            scrub: 0.6,
-            animation: tl,
-          });
         } else {
-          // Smaller screens: no scrub. Play once when half of the stage is in view. No onLeave
-          // jump: a stage scrolled past (or a page opened below it) just finishes the tween off-screen.
-          triggerRef.current = ScrollTrigger.create({
-            trigger: stage[0],
-            start: "center 90%",
-            once: true,
-            onEnter: () => {
-              driverRef.current?.kill();
-              driverRef.current = gsap.delayedCall(0.25, () => {
-                driverRef.current = tl.tweenTo(tl.duration(), { duration: tl.duration(), ease: "none" });
-              });
-            },
+          // Play once, ~2 s, when the stage is well in view. Already above the viewport (page opened
+          // below it, or flung past before this observer's first report): the finished picture, once.
+          playRef.current = watchOnce(stage, PLAY_AT, (entry) => {
+            playRef.current = null;
+            playedRef.current = true;
+            if (isAbove(entry)) {
+              tl.progress(1);
+              return;
+            }
+            driverRef.current?.kill();
+            driverRef.current = gsap.delayedCall(0.25, () => {
+              driverRef.current = tl.tweenTo(tl.duration(), { duration: tl.duration(), ease: "none" });
+            });
           });
         }
         sync(tl.progress());
 
         return () => {
+          playRef.current?.();
+          playRef.current = null;
           driverRef.current?.kill();
           driverRef.current = null;
-          triggerRef.current = null;
           tlRef.current = null;
         };
       };
 
-      // Build when the stage is within one viewport below the screen (or already above it).
-      const stop = observeOnce(q("[data-stage]"), build, "0px 0px 100% 0px");
       buildRef.current = build;
+      if (prefersReducedMotion() || targetRef.current) {
+        // The server HTML already is the finished picture: build only when the toggle is used.
+        // Shown inline too, so it stays visible if the motion preference changes later.
+        gsap.set(stage, { autoAlpha: 1 });
+      } else {
+        // Off the scroll path: 2.5 viewports ahead, build in an idle period. Within 20% of the
+        // viewport (a fling outran the idle callback), build now. Above the viewport (opened below
+        // the diagram): nothing to see yet, so idle as well.
+        stopAhead = watchOnce(stage, BUILD_AHEAD, buildSoon);
+        stopNow = watchOnce(stage, BUILD_NOW, (entry) => (isAbove(entry) ? buildSoon() : build()));
+      }
       return () => {
-        stop();
+        stopAhead();
+        stopNow();
+        cancelIdle?.();
         buildRef.current = null;
         mm.revert();
       };
@@ -350,16 +413,12 @@ export default function SiloDiagram({
   );
 
   const show = contextSafe((target: 0 | 1) => {
-    // Toggled before the stage came near (lazy build): build the timeline first, then animate.
+    // Toggled before the timeline exists (lazy build, reduced motion, deep link): build it first, then animate.
     if (!tlRef.current) buildRef.current?.();
     choiceRef.current = target;
-    const st = triggerRef.current;
-    if (st) {
-      // Stop the scroll driver for this session, but keep the timeline where it is.
-      st.getTween()?.kill();
-      st.kill(false, true);
-      triggerRef.current = null;
-    }
+    // Stop the scroll driver for this session, but keep the timeline where it is.
+    playRef.current?.();
+    playRef.current = null;
     driverRef.current?.kill();
     driverRef.current = null;
 
@@ -428,7 +487,10 @@ export default function SiloDiagram({
             />
           </div>
 
-          {/* Connectors: viewBox in stage %, stretched with the stage; non-scaling strokes stay crisp. */}
+          {/* Connectors: viewBox in stage %, stretched with the stage; non-scaling strokes stay crisp.
+              Both sets stay in the server HTML: which one shows depends on the viewport width, which
+              the server doesn't know (one set after mount = a hydration mismatch, or no connectors
+              without JS). The hidden set is display:none (no layout or paint), ~13 nodes. */}
           <Connectors id={`${uid}-c`} layout={COMPACT} variant="compact" className="md:hidden" />
           <Connectors id={`${uid}-w`} layout={WIDE} variant="wide" className="hidden md:block" />
 
@@ -447,11 +509,12 @@ export default function SiloDiagram({
             ))}
           </div>
 
-          {/* Silo chips: track (moves, stage-sized) > positioner (centres) > chip (tilts, scales, fades). */}
+          {/* Silo chips: track (stage-sized; GSAP moves it and tilts/scales/fades it around the chip) >
+              positioner (centres) > chip. */}
           {chips.map((label, i) => (
             <div key={label} data-track className="absolute inset-0">
               <div className={`${POSITIONER} z-10`} style={place(COMPACT.slots[i].after, WIDE.slots[i].after)}>
-                <div data-chip className="relative">
+                <div className="relative">
                   <span data-halo className="glow-cobalt absolute -inset-x-6 -inset-y-5 -z-10" style={{ opacity: HALO_OPACITY }} />
                   <span
                     data-tail

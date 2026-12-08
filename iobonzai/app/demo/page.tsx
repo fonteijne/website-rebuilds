@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import DemoForm from "@/components/demo/DemoForm";
 import Reveal from "@/components/fx/Reveal";
 import Icon, { type IconName } from "@/components/ui/Icon";
+import Reassurance from "@/components/ui/Reassurance";
 import { clients, cta, demoForm, demoPage, finalCta, hero, site } from "@/lib/content";
 import { OG_IMAGE } from "@/lib/seo";
 
@@ -67,9 +68,8 @@ export default function DemoPage() {
             </h1>
             <p className="text-lead mt-6 text-pretty text-sand/80">{demoPage.lead}</p>
             {/* Mobile: reassurance before the form (desktop shows the full list next to it). */}
-            <p className="mt-6 flex items-start gap-2.5 text-[0.9375rem] leading-snug text-sand/75 lg:hidden">
-              <Icon name="check" className="mt-px size-5 shrink-0 text-sky" />
-              <span>{cta.reassurance}</span>
+            <p className="mt-6 text-[0.9375rem] leading-snug text-sand/75 lg:hidden">
+              <Reassurance text={cta.reassurance} iconClassName="text-sky" />
             </p>
           </header>
 

@@ -3,7 +3,7 @@
 import Lenis from "lenis";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { gsap, ScrollTrigger, prefersReducedMotion } from "@/lib/gsap";
+import { gsap, ScrollTrigger, onIdle, prefersReducedMotion } from "@/lib/gsap";
 
 const LenisContext = createContext<Lenis | null>(null);
 
@@ -22,19 +22,58 @@ function hashTarget(): HTMLElement | null {
 }
 
 /**
+ * A same-page fragment navigation from script, as a click on a plain "#section" link does it: the
+ * browser sets :target and moves the focus starting point to the section (the next Tab continues
+ * there); Lenis smooth-scrolls when it runs, and Next's router state is copied onto the new history
+ * entry (see the click listener below). For links whose navigation is deferred (the mobile menu).
+ */
+export function followFragment(url: URL, lenis: Lenis | null) {
+  let id = url.hash.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // malformed escape: use it as is
+  }
+  const el = id ? document.getElementById(id) : null;
+  // First, like Lenis' own anchor handler: it measures the target at the current scroll position.
+  if (el) lenis?.scrollTo(el);
+  const state = window.history.state;
+  window.location.href = url.href;
+  if (!window.history.state && state?.__NA) window.history.replaceState(state, "", url.href);
+}
+
+/**
  * After a client-side route change, move focus to the new content: the hash target, else
- * <main id="main"> (app/layout.tsx, no outline for this programmatic focus). Otherwise focus stayed
- * on the clicked footer or header link, off-screen on the new page, and the next Tab jumped back
- * there. preventScroll: the scroll position is handled separately. A target that is not focusable
- * gets tabindex="-1" only until it loses focus again (a lasting one would make clicks on plain text
- * inside it focus the whole element, so the next Tab would restart at its top).
+ * <main id="main">. Otherwise focus stayed on the clicked footer or header link, off-screen on the
+ * new page, and the next Tab jumped back there. preventScroll: the scroll position is handled
+ * separately.
+ * - A target that is not focusable gets tabindex="-1" only until it loses focus or the next
+ *   pointerdown anywhere (capture, so it runs before the browser's focus step on mousedown). A
+ *   lasting one made a click on plain text inside it keep focus on the whole element (no blur), so
+ *   the next Tab restarted at its top instead of after the clicked text, as on a direct load.
+ * - Content that is not a control (main, a section) shows no focus ring for this programmatic
+ *   focus: after a keyboard-initiated navigation it matched :focus-visible and drew a full-width
+ *   ring around the section. Marked with data-route-focus + an inline outline: none, removed in the
+ *   same cleanup. Controls inside keep their :focus-visible ring.
  */
 function focusNewContent(target: HTMLElement | null) {
   const el = target ?? document.getElementById("main");
   if (!el) return;
-  if (!el.hasAttribute("tabindex") && el.tabIndex < 0) {
-    el.setAttribute("tabindex", "-1");
-    el.addEventListener("blur", () => el.removeAttribute("tabindex"), { once: true });
+  if (el.tabIndex < 0) {
+    const tempTabindex = !el.hasAttribute("tabindex");
+    if (tempTabindex) el.setAttribute("tabindex", "-1");
+    el.setAttribute("data-route-focus", "");
+    el.style.setProperty("outline", "none");
+    const cleanup = () => {
+      el.removeEventListener("blur", cleanup);
+      document.removeEventListener("pointerdown", cleanup, true);
+      if (tempTabindex) el.removeAttribute("tabindex");
+      el.removeAttribute("data-route-focus");
+      el.style.removeProperty("outline");
+      if (!el.style.length) el.removeAttribute("style");
+    };
+    el.addEventListener("blur", cleanup);
+    document.addEventListener("pointerdown", cleanup, true);
   }
   el.focus({ preventScroll: true });
 }
@@ -88,17 +127,28 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
     document.fonts?.ready.then(() => ScrollTrigger.refresh());
     let last = document.body.scrollHeight;
     let timer = 0;
+    let cancelIdle: (() => void) | null = null;
     const ro = new ResizeObserver(() => {
       const h = document.body.scrollHeight;
       if (Math.abs(h - last) < 2) return;
       last = h;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => ScrollTrigger.refresh(), 200);
+      cancelIdle?.();
+      // Debounce, then refresh in an idle period (at most ~1 s later): a height change from a tab
+      // switch or an FAQ answer is usually followed by a fade, and a 30-40 ms refresh in the middle
+      // of it drops frames on phones.
+      timer = window.setTimeout(() => {
+        cancelIdle = onIdle(() => {
+          cancelIdle = null;
+          ScrollTrigger.refresh();
+        }, 1000);
+      }, 300);
     });
     ro.observe(document.body);
     return () => {
       ro.disconnect();
       window.clearTimeout(timer);
+      cancelIdle?.();
     };
   }, []);
 
@@ -106,6 +156,7 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
   // the browser moves the focus starting point and sets :target. But that new history entry has
   // no Next router state, and Next ignores a popstate without it: Back to it from a later page
   // would leave that page on screen. Copy the current entry's router state onto the new one.
+  // (Deferred navigations call preventDefault and use followFragment, which does the same.)
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       // next/link calls preventDefault (React's listener on document runs before this one).

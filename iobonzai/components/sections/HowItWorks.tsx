@@ -26,6 +26,8 @@ const TILE: CSSProperties = {
 
 /**
  * How it works (research-cro.md §3.7): three steps to reduce perceived effort, then the demo CTA.
+ * - No reassurance line under this CTA: on / it shows in the hero and the demo band (one section
+ *   further down), so a third copy right here only repeated it.
  * - <ol> with server-rendered steps; the number is decorative (the list already numbers them).
  * - StepsTrack (client) fills the connector between the icons as the section scrolls in:
  *   horizontal on lg (scaleX), a vertical line on the left below lg (scaleY). Reveal staggers
@@ -92,19 +94,10 @@ export default function HowItWorks() {
           </StepsTrack>
         </Reveal>
 
-        <Reveal className="mt-14 flex flex-col items-center gap-4 text-center sm:mt-20" y={20}>
+        <Reveal className="mt-14 flex justify-center sm:mt-20" y={20}>
           <Magnet>
             <Button href={cta.primary.href}>{cta.primary.label}</Button>
           </Magnet>
-          {/* Break between the two promises, not inside them. */}
-          <p className="max-w-md text-sm text-sand/65">
-            {cta.reassurance.split(" · ").map((part, i) => (
-              <span key={part}>
-                {i > 0 ? "\u00a0· " : null}
-                <span className="inline-block">{part}</span>
-              </span>
-            ))}
-          </p>
         </Reveal>
       </div>
     </section>

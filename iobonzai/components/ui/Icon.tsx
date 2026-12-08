@@ -1,7 +1,7 @@
 /**
  * Small stroke icon set (24px grid, 1.6 stroke, currentColor). Decorative by default.
  * Paths are drawn by hand in the style of the line icons on iobonzai.com.
- * Add `data-draw` paths are used by DrawSVG in the security section.
+ * `data-draw` paths are drawn by DrawIcons in the security section (pathLength="1" + strokeDashoffset).
  */
 export type IconName =
   | "shield"

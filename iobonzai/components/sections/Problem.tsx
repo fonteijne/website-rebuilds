@@ -13,6 +13,10 @@ import { a11y, problem } from "@/lib/content";
 const NUMBER_GRADIENT =
   "[&>span:last-child]:bg-[linear-gradient(to_right,#fff,var(--color-blush))] [&>span:last-child]:bg-clip-text [&>span:last-child]:text-transparent";
 
+/** Stats Reveal: stagger per card, and the Reveal duration on sm+ (1 s; phones 0.75 s). */
+const STAT_STAGGER = 0.1;
+const STAT_REVEAL = 1;
+
 /**
  * Split off the last word so the external-link arrow never wraps onto a line of its own. The space
  * before it is a no-break space inside the nowrap span: a plain space between the text and the
@@ -24,10 +28,12 @@ const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 /**
  * Problem (PAS, research-cro.md §3.5): recognition first, then proof, then the before/after.
  * - Lead = the two problem sentences from the live site.
- * - Three cited third-party stats (CountUp: final value in the server HTML, no CLS). The sources
- *   are external links, so they open in a new tab with noopener/noreferrer.
+ * - Three cited third-party stats (CountUp: final value in the server HTML, no CLS). Each count
+ *   starts once its card's Reveal (1 s, 0.1 s stagger) is done, so the per-frame number writes
+ *   don't share frames with the fade-in. The sources are external links, so they open in a new
+ *   tab with noopener/noreferrer.
  * - SiloDiagram (client island) shows "From AI silos to one AI layer"; its meaning is also
- *   given as visible text lists inside the diagram card.
+ *   given as visible text lists inside the diagram card. The card itself has no entrance (see below).
  * Server component; only CountUp, Reveal and SiloDiagram hydrate.
  */
 export default function Problem() {
@@ -49,12 +55,12 @@ export default function Problem() {
         />
 
         {/* Three columns from lg: at md (768) each card was ~214px wide and the labels ran to 8 lines. */}
-        <Reveal as="ul" className="mt-12 grid gap-4 sm:mt-14 md:gap-5 lg:grid-cols-3" y={24} stagger={0.1}>
-          {problem.stats.map((stat) => (
+        <Reveal as="ul" className="mt-12 grid gap-4 sm:mt-14 md:gap-5 lg:grid-cols-3" y={24} stagger={STAT_STAGGER}>
+          {problem.stats.map((stat, i) => (
             <li key={stat.label} data-reveal-item className="card relative flex flex-col overflow-hidden p-6 sm:p-7 lg:p-8">
               <div aria-hidden className="glow-cobalt pointer-events-none absolute -right-24 -top-28 size-64 opacity-35" />
               <p className="text-display relative leading-none max-md:text-[3.5rem]">
-                <CountUp to={stat.value} suffix={stat.suffix} className={NUMBER_GRADIENT} />
+                <CountUp to={stat.value} suffix={stat.suffix} delay={STAT_REVEAL + i * STAT_STAGGER} className={NUMBER_GRADIENT} />
               </p>
               <p className="text-lead relative mt-5 text-pretty text-sand/85">{stat.label}</p>
               <div className="relative mt-auto pt-6">
@@ -83,7 +89,10 @@ export default function Problem() {
           ))}
         </Reveal>
 
-        <Reveal className="mt-14 sm:mt-20 lg:mt-24" y={28}>
+        {/* No Reveal on the diagram card: fading the whole card up while scrolling made #problem the
+            jankiest stretch of the desktop scroll (the 1100 x 665 px card as its own moving layer for
+            a second, on top of the stats reveal). The diagram's own play-once is its entrance. */}
+        <div className="mt-14 sm:mt-20 lg:mt-24">
           <SiloDiagram
             titleId="problem-diagram-title"
             title={d.title}
@@ -94,7 +103,7 @@ export default function Problem() {
             hubCaption={d.hubCaption}
             afterPoints={d.afterPoints}
           />
-        </Reveal>
+        </div>
       </div>
     </section>
   );

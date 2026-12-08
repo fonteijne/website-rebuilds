@@ -12,6 +12,27 @@ const head = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf(" ")))
 const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 
 /**
+ * Text link with the arrow inline after the last word: when the label wraps (320px) the arrow stays
+ * next to that word instead of floating beside a two-line box. The head and its trailing space are
+ * ONE text node: Chrome drops a whitespace-only node ({" "}) from the accessible name, which gave
+ * "Read the data processingagreement".
+ */
+function ArrowLink({ href, label, className = "" }: { href: string; label: string; className?: string }) {
+  const first = head(label);
+  return (
+    <Link href={href} className={`link-arrow min-h-11 ${className}`}>
+      <span>
+        {first ? `${first} ` : null}
+        <span className="whitespace-nowrap">
+          {tail(label)}
+          <Icon name="arrow" className="ml-1.5 inline-block size-4 align-[-0.15em]" strokeWidth={2} />
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/**
  * Square tile with a light gradient hairline, recreated from the live site's certification badges
  * (iconSquare): a faint sheen over an opaque ink-2 fill (padding-box) and a white → sky border (border-box).
  */
@@ -28,8 +49,9 @@ const PANEL: CSSProperties = {
 
 /**
  * Security & compliance (research-cro.md §6: risk reduction for IT, legal and procurement).
- * - Left: heading + body, the three certification badges (as on the live site), the DPA link
- *   and the demo CTA. Right: six proof points in a 2×3 grid inside one panel.
+ * - Left: heading + body, the three certification badges (as on the live site) and the demo CTA.
+ *   Right: six proof points in a 2×3 grid inside one panel. The DPA links live on the points the
+ *   DPA backs (GDPR, EU-hosted/sub-processors), not under the whole list (see security.points).
  * - Below lg the CTA comes after the points (DOM order), so the proof is read before the ask.
  * - Motion stays calm: Reveal fades, DrawIcons draws each line icon once. Reduced motion: static.
  * Server component.
@@ -85,23 +107,15 @@ export default function Security() {
                 </span>
                 <h3 className="mt-5 text-balance text-lg font-bold leading-snug text-sand">{point.title}</h3>
                 <p className="mt-2 text-pretty text-[0.9375rem] leading-relaxed text-sand/75">{point.body}</p>
+                {point.link ? (
+                  <ArrowLink href={point.link.href} label={point.link.label} className="mt-1 text-[0.9375rem]" />
+                ) : null}
               </li>
             ))}
           </DrawIcons>
         </div>
 
-        <Reveal y={14} className="flex flex-col items-start gap-6 lg:col-span-5 lg:col-start-1 lg:row-start-2">
-          {/* One flex item with the arrow inline after the last word: when the label wraps (320px),
-              the arrow stays next to "agreement" instead of floating beside the two-line box. */}
-          <Link href={security.dpa.href} className="link-arrow min-h-11">
-            <span>
-              {head(security.dpa.label)}{" "}
-              <span className="whitespace-nowrap">
-                {tail(security.dpa.label)}
-                <Icon name="arrow" className="ml-1.5 inline-block size-4 align-[-0.15em]" strokeWidth={2} />
-              </span>
-            </span>
-          </Link>
+        <Reveal y={14} className="flex flex-col items-start lg:col-span-5 lg:col-start-1 lg:row-start-2">
           <Button href={cta.primary.href}>{cta.primary.label}</Button>
         </Reveal>
       </div>

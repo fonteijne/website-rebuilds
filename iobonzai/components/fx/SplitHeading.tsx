@@ -1,12 +1,9 @@
 "use client";
 
 import { useRef, type ElementType, type ReactNode } from "react";
-import { SplitText } from "gsap/SplitText";
-import { gsap, useGSAP, prefersReducedMotion, isDeepTarget } from "@/lib/gsap";
+import type { SplitText } from "gsap/SplitText";
+import { gsap, useGSAP, prefersReducedMotion, isDeepTarget, loadSplitText, onIdle } from "@/lib/gsap";
 import { observeOnce } from "@/lib/inview";
-
-// Registered here, not in lib/gsap.ts: only the home page splits text, so other routes don't load it.
-if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
 
 type Props = {
   as?: ElementType;
@@ -25,6 +22,11 @@ type Props = {
  * - Lazy: the heading is only split when it enters the viewport (IntersectionObserver,
  *   lib/inview.ts). Splitting measures lines, so splitting every heading on mount meant a forced
  *   layout per heading during hydration (gsap-performance).
+ * - SplitText itself is loaded on demand (loadSplitText, its own chunk): warmed in an idle callback
+ *   after mount, so it is normally there before the first heading scrolls in. A heading that
+ *   enters before the module has arrived simply stays in its pre-split state (hidden by
+ *   `.js [data-split]`, nothing shown and taken back) and reveals once it is loaded. If the load
+ *   fails, the heading is shown as is.
  * - The animation is created and returned in onSplit, so autoSplit re-splits on resize or font
  *   load and keeps the progress in sync (a finished reveal stays finished).
  * - Reduced motion: no split, only made visible.
@@ -56,8 +58,10 @@ export default function SplitHeading({
       }
 
       let split: SplitText | undefined;
-      const reveal = contextSafe(() => {
-        split = SplitText.create(el, {
+      let alive = true; // false once reverted: a load that resolves after unmount must not split
+      const reveal = contextSafe((Split: typeof SplitText) => {
+        if (!alive) return;
+        split = Split.create(el, {
           type: type === "lines" ? "lines" : `lines, ${type}`,
           mask: "lines",
           linesClass: "split-line",
@@ -75,9 +79,16 @@ export default function SplitHeading({
           },
         });
       });
-      const stop = observeOnce([el], () => reveal(), rootMargin);
+      const show = () => {
+        if (alive) gsap.set(el, { opacity: 1 });
+      };
+      const stop = observeOnce([el], () => void loadSplitText().then(reveal, show), rootMargin);
+      // Warm the chunk while the page is idle (memoised: one request for all headings).
+      const cancelWarm = onIdle(() => void loadSplitText().catch(() => {}), 2000);
       return () => {
+        alive = false;
         stop();
+        cancelWarm();
         split?.revert();
       };
     },

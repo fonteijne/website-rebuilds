@@ -367,11 +367,59 @@
 .js [data-split] {
   opacity: 0;
 }
-/* Deep links (#section): the target shows immediately; Reveal/SplitHeading skip it too. */
-.js :target :is([data-reveal], [data-reveal-item], [data-split]),
-.js :is([data-reveal], [data-reveal-item], [data-split]):target,
-.js :is([data-reveal], [data-reveal-item]):has(:target) {
+/*
+ * Deep links (#section) at load: the target shows immediately. Only until hydration (SmoothScroll
+ * sets data-fx on <html>): by then every entrance has checked isDeepTarget() at mount and shown a
+ * deep-linked block itself. Later, a same-page fragment link also sets :target; if this rule still
+ * applied, the content would show at once and then be hidden again by its fade-in (a blink).
+ * main (the skip link's target) is not a deep link into one section.
+ */
+.js:not([data-fx]) :target:not(main) :is([data-reveal], [data-reveal-item], [data-split]),
+.js:not([data-fx]) :is([data-reveal], [data-reveal-item], [data-split]):target,
+.js:not([data-fx]) :is([data-reveal], [data-reveal-item]):has(:target) {
   opacity: 1;
+}
+/*
+ * ProductTabs: items of hidden panels (and of the incoming panel until its staggered entrance has
+ * started on every item) wait in the entrance start state, the same values as PARKED in
+ * ProductTabs.tsx. CSS instead of a gsap.set at idle: no transform is parsed inside a display:none
+ * panel. Motion only; GSAP's inline styles take over once an item has been animated.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .js [role="tabpanel"]:is([hidden], [data-entering]) [data-tab-item] {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(12px);
+  }
+}
+/* ProductTabs entrance: tabs and stage wait faded down while armed (set at idle, motion only). */
+[data-tabs-armed] :is([data-tab-btn], [data-tab-stage]) {
+  opacity: 0;
+  transform: translateY(32px);
+}
+@media (max-width: 639px) {
+  [data-tabs-armed] :is([data-tab-btn], [data-tab-stage]) {
+    transform: translateY(18px);
+  }
+}
+/*
+ * DrawIcons (security): start state while armed (DrawIcons sets data-draw-armed at idle, with
+ * motion and without a deep link, and gives the strokes pathLength="1"). Items wait faded down,
+ * strokes undrawn and transparent (a round cap shows a dot at length 0); GSAP tweens to the end.
+ */
+[data-draw-armed] [data-draw-item] {
+  opacity: 0;
+  transform: translateY(22px);
+}
+[data-draw-armed] [data-draw-item] [pathLength] {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+@media (max-width: 639px) {
+  [data-draw-armed] [data-draw-item] {
+    transform: translateY(14px);
+  }
 }
 /*
  * Use-case showcase (StickyShowcase), desktop: a deep link to an item (#geo-tracker, or an alias
@@ -380,6 +428,10 @@
  * on .js, so it also works without JS; GSAP's inline opacities take over at idle.
  */
 @media (min-width: 1024px) {
+  /* GSAP drives these opacities; a CSS transition (e.g. the reduced-motion duration) would stall the swap. */
+  [data-showcase] > [data-shot] {
+    transition: none !important;
+  }
   [data-showcase] > [data-shot]:has(+ [data-block]:target, + [data-block] :target) {
     opacity: 1;
   }
@@ -432,13 +484,18 @@ details[open] > .faq-body {
   .js [data-split] {
     opacity: 1 !important;
   }
+  /*
+   * No transitions at all (not a 0.01ms duration: with transition-property `all` that turned every
+   * style change on the page into a running transition, which also delayed the :target swaps above
+   * by a frame or more). Nothing listens for transitionend.
+   */
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

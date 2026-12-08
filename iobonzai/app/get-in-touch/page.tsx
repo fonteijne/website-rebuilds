@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import ContactForm from "@/components/demo/ContactForm";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
+import Reassurance from "@/components/ui/Reassurance";
 import { contactForm, cta, site } from "@/lib/content";
 import { OG_IMAGE } from "@/lib/seo";
 
@@ -98,7 +99,9 @@ export default function GetInTouchPage() {
               <h2 id="contact-demo-title" className="text-h3 text-gradient text-balance">
                 {nudge.text}
               </h2>
-              <p className="mt-2 text-[0.9375rem] text-sand/75">{cta.reassurance}</p>
+              <p className="mt-2 text-[0.9375rem] text-sand/75">
+                <Reassurance text={cta.reassurance} />
+              </p>
               <div className="mt-auto pt-6">
                 <Button href={nudge.href} variant="secondary" size="sm" arrow>
                   {nudge.label}

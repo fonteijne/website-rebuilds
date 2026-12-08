@@ -43,7 +43,8 @@ type Props = {
  * (`demoForm` in lib/content.ts). Interests are real checkboxes styled as pill toggles and
  * can be preselected with `?interest=chat` (read from window.location in an effect, so the
  * page stays static: no useSearchParams). Layout responds to its own width (container
- * queries), so it works in the narrow homepage CTA card and on /demo alike.
+ * queries), so it works in the narrow homepage CTA card and on /demo alike. Pill borders are
+ * sand/40, like the inputs (≥ 3:1 against the card, WCAG 1.4.11).
  */
 export default function DemoForm({ id, headingId }: Props = {}) {
   const form = useFormEngine({
@@ -199,7 +200,8 @@ export default function DemoForm({ id, headingId }: Props = {}) {
 
         <fieldset className="min-w-0" aria-describedby={errors.interests ? interestsErrorId : undefined}>
           <legend className={labelClass}>
-            {f.interests}{" "}
+            {/* Label + space as one text node, see Field in form-kit (Chrome's accessible name). */}
+            {`${f.interests} `}
             <span className="font-normal text-sand/60">{formCopy.optional}</span>
           </legend>
           <div className="mt-1 flex flex-wrap gap-2">
@@ -208,7 +210,7 @@ export default function DemoForm({ id, headingId }: Props = {}) {
               return (
                 <label
                   key={it.value}
-                  className="group relative inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-full border border-sand/30 bg-white/[0.04] py-2 pl-3.5 pr-4 text-[0.9375rem] font-bold leading-tight text-sand/80 transition-colors duration-200 hover:border-sand/60 hover:text-sand has-[:checked]:border-sky/70 has-[:checked]:bg-sky/[0.12] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky"
+                  className="group relative inline-flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-full border border-sand/40 bg-white/[0.04] py-2 pl-3.5 pr-4 text-[0.9375rem] font-bold leading-tight text-sand/80 transition-colors duration-200 hover:border-sand/60 hover:text-sand has-[:checked]:border-sky/70 has-[:checked]:bg-sky/[0.12] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky"
                 >
                   <input
                     type="checkbox"

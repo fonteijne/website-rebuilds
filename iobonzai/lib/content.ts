@@ -41,10 +41,10 @@ export const cta = {
   contact: { label: "Get in touch", href: "/get-in-touch" },
   expert: { label: "Talk to an expert", href: site.phoneHref, value: site.phone },
   /**
-   * The one demo reassurance line (hero, how it works, demo band, mobile menu, /demo, contact and
-   * legal CTAs). Live homepage demo block wording; short enough for the chips. " · " separates the two
-   * promises (HowItWorks breaks between them). The longer "No commitment or technical setup
-   * required" stays in the /demo "What can you expect?" list and the FAQ.
+   * The one demo reassurance line (live homepage demo block wording), rendered by
+   * components/ui/Reassurance as two nowrap promises split on " · ". On / it shows in the hero and
+   * the demo band (plus the mobile menu), not under every CTA; also on /demo (mobile), /get-in-touch
+   * and the legal CTA. The /demo "What can you expect?" list and the FAQ use the same two promises.
    */
   reassurance: "30-minute walkthrough · No obligation",
 };
@@ -258,6 +258,7 @@ export const howItWorks = {
 /* 6. Use cases                                                        */
 /* ------------------------------------------------------------------ */
 
+/** Bodies shortened from the live site (~150 → ~115 visible words); the kicker and title carry the rest. */
 export const useCases = {
   eyebrow: "Use cases",
   title: "What our clients use iO Bonzai for",
@@ -266,7 +267,7 @@ export const useCases = {
       id: "bonzai-chat",
       kicker: "Bonzai Chat & Assistants",
       title: "Everyday AI, on-brand and under control.",
-      body: "Bonzai Chat is a secure company GPT, aligned with your brand, policies and teams.",
+      body: "A secure company GPT, aligned with your brand, policies and teams.",
       image: "useChat",
       alt: "Bonzai Chat interface with a model picker for iO Bonzai, Assistants, OpenAI, Google and Anthropic models",
     },
@@ -274,7 +275,7 @@ export const useCases = {
       id: "geo-tracker",
       kicker: "GEO Tracker",
       title: "Understand how AI models see your brand.",
-      body: "As customers rely more on AI-generated answers, brand visibility depends on how AI models interpret and cite your content.",
+      body: "Visibility now depends on how AI models interpret and cite your content.",
       image: "useGeo",
       alt: "GEO Tracker dashboard showing brand visibility scores across AI models",
     },
@@ -282,7 +283,7 @@ export const useCases = {
       id: "io-search",
       kicker: "iO Search",
       title: "Intent-based search for your website or internal knowledge base.",
-      body: "iO Search understands intent and context, so users get relevant answers instead of lists of results.",
+      body: "Users get relevant answers in context, not lists of results.",
       image: "useSearch",
       alt: "iO Search contextual search field",
     },
@@ -290,7 +291,7 @@ export const useCases = {
       id: "cms-integration",
       kicker: "Integrates with any CMS",
       title: "Reinvent your content operations.",
-      body: "Unlike AI built into a single CMS, iO Bonzai supports translations, page building, SEO & GEO optimization and promptable analytics across all your tools and channels.",
+      body: "Translations, page building, SEO & GEO and promptable analytics across all your tools and channels.",
       image: "useCms",
       alt: "Grid of connected content tools around the iO Bonzai icon",
     },
@@ -298,7 +299,7 @@ export const useCases = {
       id: "hubspot-integration",
       kicker: "HubSpot Integration",
       title: "HubSpot workflows infused with secure, EU-hosted AI.",
-      body: "A governed AI layer on top of HubSpot, so AI enhances your automation without compromising data protection, brand standards or accountability.",
+      body: "Governed AI that enhances automation without compromising data protection, brand standards or accountability.",
       image: "useHubspot",
       alt: "HubSpot icon next to ISO 27001, EU and GDPR badges",
     },
@@ -386,36 +387,55 @@ export const security = {
   /** First sentence of the live security text; its other claims are the points below (each once). */
   body: "Compliant with European data standards and designed for regulated environments.",
   badges: ["ISO 27001", "EU", "GDPR"],
+  /**
+   * The DPA links sit on the two points the DPA backs (Art. 28 GDPR; Annex 2 sub-processors and
+   * locations), first in the grid. ISO 27001 "certified", "never used to train" and the EU AI Act keep
+   * the live-site wording but come later and never directly under a DPA link (README open questions
+   * 3, 5 and 7). Grid order (2 columns from sm): GDPR · EU / visibility · ISO / training · AI Act.
+   */
   points: [
-    { icon: "shield", title: "ISO 27001 certified", body: "ISO-certified processes for information security." },
-    // Locations: DPA Annex 2 ("Location of data processing").
-    { icon: "eu", title: "EU-hosted", body: "Processed in the EU (Ireland and Luxembourg) by the sub-processors listed in our data processing agreement." },
-    { icon: "lock", title: "Never used to train models", body: "Your company data stays out of model training." },
-    { icon: "check", title: "GDPR-by-design", body: "GDPR alignment built into the platform." },
+    {
+      icon: "check",
+      title: "GDPR-by-design",
+      body: "GDPR alignment built into the platform.",
+      link: { label: "Read the data processing agreement", href: "/bonzai-data-processing" },
+    },
+    {
+      icon: "eu",
+      title: "EU-hosted",
+      // Locations: DPA Annex 2 ("Location of data processing").
+      body: "Processed in the EU (Ireland and Luxembourg) by the sub-processors listed in our data processing agreement.",
+      link: { label: "See the sub-processors", href: "/bonzai-data-processing#annex-2-list-of-sub-processors" },
+    },
     { icon: "eye", title: "Full visibility and control", body: "IT and legal oversee all AI use in one place." },
+    { icon: "shield", title: "ISO 27001 certified", body: "ISO-certified processes for information security." },
+    { icon: "lock", title: "Never used to train models", body: "Your company data stays out of model training." },
     { icon: "scale", title: "Aligned with the EU AI Act", body: "Standards and guidance for responsible AI use." },
-  ],
-  dpa: { label: "Read the data processing agreement", href: "/bonzai-data-processing" },
+  ] as { icon: string; title: string; body: string; link?: { label: string; href: string } }[],
 };
 
 /* ------------------------------------------------------------------ */
 /* 11. Platform + people (built by iO)                                 */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Short on purpose (~45 visible words): the FAQ ("Who developed iO Bonzai?", "What about custom AI
+ * solutions?") keeps the long versions (dedicated iO team, "across industries", business processes).
+ */
 export const builtByIo = {
   eyebrow: "Platform + people",
   statement: "Not a single AI app, but your organization’s AI infrastructure.",
   columns: [
     {
       title: "Built by iO",
-      body: "A dedicated iO team, with ongoing R&D in AI, data integration, security and automation.",
+      body: "Ongoing R&D in AI, data integration, security and automation.",
     },
     {
       title: "Extended for your processes",
-      body: "Custom AI agents and workflows, built on top of the platform.",
+      body: "Custom AI agents and workflows on the platform.",
     },
   ],
-  footnote: "Validated through real-world use cases across multiple industries.",
+  footnote: "Validated in real-world use cases.",
 };
 
 /* ------------------------------------------------------------------ */
@@ -476,7 +496,7 @@ export const faq = {
     },
     {
       q: "What happens in the demo?",
-      a: "A 30-minute walkthrough of iO Bonzai, focused on the use cases you care about most, with no commitment or technical setup required.",
+      a: "A 30-minute walkthrough of iO Bonzai, focused on the use cases you care about most, with no obligation and no technical setup required.",
     },
   ],
 };
@@ -494,11 +514,11 @@ export const finalCta = {
   next: [
     { n: "1", title: "Tell us about your team", body: "Share a few details and the use cases you’re curious about." },
     { n: "2", title: "We’ll be in touch", body: "Our team gets back to you to plan a moment that suits you." },
-    { n: "3", title: "Your 30-minute demo", body: "A walkthrough of the platform, tailored to your use cases. No obligation." },
+    { n: "3", title: "Your 30-minute demo", body: "A walkthrough of the platform, tailored to your use cases." },
   ],
   expect: [
-    "30-minute conversation",
-    "No commitment or technical setup required",
+    "30-minute walkthrough",
+    "No obligation, no technical setup required",
     "AI agents for marketing teams",
     "Built for security, governance and scale",
     "Works with your existing tools and data",

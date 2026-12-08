@@ -19,7 +19,7 @@ type Props = {
 export default function Reassurance({ text = cta.reassurance, className = "", iconClassName = "text-cyan" }: Props) {
   const parts = text.split(" · ");
   return (
-    <span className={`inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 ${className}`}>
+    <span className={`inline-flex flex-wrap items-center gap-x-4 gap-y-1.5 leading-snug ${className}`}>
       {parts.map((part) => (
         <span key={part} className="inline-flex items-center gap-1.5 whitespace-nowrap">
           <Icon name="check" className={`size-4 shrink-0 ${iconClassName}`} />

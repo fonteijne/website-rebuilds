@@ -5,7 +5,9 @@ import Link from "next/link";
 import Magnet from "@/components/fx/Magnet";
 import Reveal from "@/components/fx/Reveal";
 import Button from "@/components/ui/Button";
+import HomeLink from "@/components/ui/HomeLink";
 import Icon from "@/components/ui/Icon";
+import Reassurance from "@/components/ui/Reassurance";
 import { cta, demoBand, finalCta, legalPages, legalUi, site, type LegalSlug } from "@/lib/content";
 import { OG_IMAGE } from "@/lib/seo";
 import { Markdown, outline, parseMarkdown, plainText, type MdBlock, type OutlineItem } from "@/lib/markdown";
@@ -87,7 +89,7 @@ export default async function LegalPage({ slug }: { slug: LegalSlug }) {
 
       <div className="container-x pb-20 pt-28 sm:pb-28 lg:pt-36">
         <header id="legal-top" className="max-w-4xl">
-          <Link
+          <HomeLink
             href="/"
             className="group -ml-1 inline-flex min-h-11 items-center gap-2.5 rounded-full px-1 text-[0.9375rem] font-bold text-sand/75 transition-colors hover:text-white"
           >
@@ -97,7 +99,7 @@ export default async function LegalPage({ slug }: { slug: LegalSlug }) {
               className="size-4 rotate-180 text-sky transition-transform duration-300 group-hover:-translate-x-1"
             />
             {legalUi.back}
-          </Link>
+          </HomeLink>
 
           <p className="eyebrow hero-fade mt-10 flex w-fit sm:mt-14">{legalUi.eyebrow}</p>
           <hgroup>
@@ -241,7 +243,9 @@ function DemoStrip() {
             <h2 id="legal-cta-title" className="text-h3 text-gradient mt-4 w-fit max-w-full text-balance">
               {demoBand.title}
             </h2>
-            <p className="mt-3 text-sand/80">{demoBand.reassurance}</p>
+            <p className="mt-3 text-sand/80">
+              <Reassurance text={demoBand.reassurance} />
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Magnet>

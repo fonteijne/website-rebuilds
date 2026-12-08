@@ -10,20 +10,26 @@ type Props = {
   className?: string;
 };
 
-/** SVG shapes DrawSVG can draw. */
+/** SVG shapes that can be drawn (same list as the armed rule in globals.css). */
 const SHAPES = ["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].map((s) => `svg ${s}`).join(", ");
+/** On the root while the entrance is armed: globals.css then holds items and strokes in the start state. */
+const ARMED = "data-draw-armed";
 
 type Parts = { strokes: SVGElement[]; accents: SVGElement[]; dots: SVGElement[] };
 
 /**
  * Line icons that draw themselves in, once, as each item scrolls into view (security section).
- * gsap-skills: gsap-react (useGSAP + scope, contextSafe), gsap-plugins (DrawSVG), gsap-performance
- * (one-shot trigger via IntersectionObserver, lib/inview.ts).
+ * gsap-skills: gsap-react (useGSAP + scope, contextSafe), gsap-performance (one-shot trigger via
+ * IntersectionObserver, lib/inview.ts; nothing measured at setup).
  * - Children with [data-draw-item] are batched (all that enter in the same frame): each fades up a little and
  *   its icon strokes draw 0% → 100% with a stagger; paths marked [data-draw] (the check mark,
  *   keyhole, pupil, scales) come last. Stroke-less dots (the EU star ring) scale in one by one.
- * - Round line caps render a dot at 0 length, so every stroke stays transparent until its own
- *   draw starts.
+ * - No DrawSVG: every stroke gets pathLength="1" at setup (an attribute write, no layout), so a
+ *   dash of 1 is the whole path and the draw is a strokeDashoffset tween 1 → 0 (same look as
+ *   drawSVG 0% → 100%). DrawSVG measured every path (getTotalLength/getBBox) in the idle setup.
+ * - The start state is CSS (`[data-draw-armed]` in globals.css: items faded down, strokes undrawn);
+ *   the setup only sets that attribute, the tweens go to the end state. Round line caps render a
+ *   dot at 0 length, so every stroke also stays transparent until its own draw starts.
  * - Reduced motion: nothing is hidden or animated, icons are fully drawn. No JS: [data-reveal]
  *   only hides once JS runs, so everything is visible.
  * - Deep link into the section (/#security, also after a client navigation): the server-drawn
@@ -70,14 +76,13 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
             dots: shapes.filter((s) => s.getAttribute("stroke") === "none"),
           });
         });
-        const all = Array.from(parts.values());
-        const lines = all.flatMap((p) => [...p.strokes, ...p.accents]);
-        const dots = all.flatMap((p) => p.dots);
+        const lines = Array.from(parts.values()).flatMap((p) => [...p.strokes, ...p.accents]);
 
-        // opacity (not autoAlpha): items stay in the screen-reader browse order before they draw.
-        gsap.set(items, { opacity: 0, y: small ? 14 : 22 });
-        if (lines.length) gsap.set(lines, { drawSVG: "0%", opacity: 0 });
-        if (dots.length) gsap.set(dots, { autoAlpha: 0, scale: 0.3, transformOrigin: "50% 50%" });
+        // Arm the CSS start state: opacity (not visibility), so items stay in the screen-reader
+        // browse order before they draw. The dots sit in the hidden item until it enters; their
+        // start state is set when it does (not at idle: that measured every dot, getBBox).
+        lines.forEach((s) => s.setAttribute("pathLength", "1"));
+        root.setAttribute(ARMED, "");
 
         const draw = contextSafe((batch: Element[]) => {
           batch.forEach((item, i) => {
@@ -86,12 +91,15 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
             const tl = gsap.timeline({ delay: i * 0.12 });
             tl.to(item, { opacity: 1, y: 0, duration: small ? 0.7 : 0.85, ease: "power3.out" }, 0);
             if (p.dots.length) {
+              // One set for all dots (reads them all, then writes): a staggered fromTo reads and
+              // writes per dot, which forces a style recalc for each one inside a scroll frame.
+              gsap.set(p.dots, { autoAlpha: 0, scale: 0.3, transformOrigin: "50% 50%" });
               tl.to(p.dots, { autoAlpha: 1, scale: 1, duration: 0.5, ease: "back.out(2)", stagger: 0.045 }, 0.2);
             }
             if (p.strokes.length) {
               tl.set(p.strokes, { opacity: 1, stagger: 0.14 }, 0.2).to(
                 p.strokes,
-                { drawSVG: "100%", duration: 1, ease: "power2.inOut", stagger: 0.14 },
+                { strokeDashoffset: 0, duration: 1, ease: "power2.inOut", stagger: 0.14 },
                 "<",
               );
             }
@@ -99,7 +107,7 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
               const at = p.strokes.length ? ">-0.25" : 0.3;
               tl.set(p.accents, { opacity: 1, stagger: 0.1 }, at).to(
                 p.accents,
-                { drawSVG: "100%", duration: 0.6, ease: "power2.out", stagger: 0.1 },
+                { strokeDashoffset: 0, duration: 0.6, ease: "power2.out", stagger: 0.1 },
                 "<",
               );
             }
@@ -107,7 +115,12 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
         }) as (batch: Element[]) => void;
 
         // IntersectionObserver instead of ScrollTrigger.batch: no forced layout per item on mount.
-        return observeOnce(items, draw, "0px 0px -12% 0px");
+        const stop = observeOnce(items, draw, "0px 0px -12% 0px");
+        return () => {
+          stop();
+          root.removeAttribute(ARMED);
+          lines.forEach((s) => s.removeAttribute("pathLength"));
+        };
       });
 
       return () => mm.revert();

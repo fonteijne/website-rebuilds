@@ -30,10 +30,12 @@ const LAYOUT = [
  * - SpotlightCard: pointer-following glow on fine pointers only; plain card on touch/reduced motion.
  * - Reveal staggers the cards in (ScrollTrigger.batch, once).
  * - Illustrations are decorative (the text carries the meaning): alt="", aria-hidden, lazy,
- *   masked so they fade into the card. The sources are portrait with labels and logos up to
- *   their edges, so they are contained (never cropped), with a soft edge mask. Stacked and narrow
- *   cards use a square box (max 22rem tall): a 4:3 box shrank the portrait art to ~55% of the
- *   card width and its system labels to ~4.5px. Wide lg cards put the art beside the text.
+ *   masked so they fade into the card. The sources (images/reason-*.webp) are trimmed to their
+ *   artwork plus ~4% padding, so the same box shows the labels ~20-25% larger; they are contained
+ *   (never cropped), with a narrow soft edge mask (5%: the art now reaches almost to the edges).
+ *   Stacked and narrow cards use a square box (max 22rem tall; 16rem below sm, so the four cards
+ *   don't add ~350px to the phone page). Wide lg cards put the art beside the text; the art is
+ *   width-limited there, so the text column is 52% (was 56%) to give it ~10% more width.
  * Server component.
  */
 export default function Why() {
@@ -63,7 +65,7 @@ export default function Why() {
                 data-reveal-item
                 className={`group flex flex-col ${span} ${wide ? "lg:flex-row" : ""}`}
               >
-                <div className={`flex flex-col p-6 sm:p-8 ${wide ? "lg:w-[56%] lg:shrink-0 lg:py-10 lg:pl-10 lg:pr-4" : "lg:p-10"}`}>
+                <div className={`flex flex-col p-6 sm:p-8 ${wide ? "lg:w-[52%] lg:shrink-0 lg:py-10 lg:pl-10 lg:pr-4" : "lg:p-10"}`}>
                   <p className="chip self-start text-[0.8125rem] font-bold tracking-[0.01em] text-sand/90">
                     <span aria-hidden className="size-1.5 rounded-full bg-cyan" />
                     {reason.audience}
@@ -76,7 +78,7 @@ export default function Why() {
 
                 <div
                   aria-hidden
-                  className={`relative mt-auto aspect-square max-h-[22rem] w-full ${
+                  className={`relative mt-auto aspect-square max-h-64 w-full sm:max-h-[22rem] ${
                     wide ? "lg:mt-0 lg:aspect-auto lg:max-h-none lg:min-h-[22rem] lg:w-auto lg:flex-1" : ""
                   }`}
                 >
@@ -86,10 +88,11 @@ export default function Why() {
                       wide ? "lg:top-1/2 lg:w-[170%]" : ""
                     }`}
                   />
-                  {/* Soft edges only (10–15%): a wider fade hid the outer system labels and model logos. */}
+                  {/* Soft edges only: the trimmed art starts ~4% in, so a wider fade would dim the outer
+                      system labels, tiles and model logos. */}
                   <div
-                    className={`absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_14%,#000_86%,transparent)] ${
-                      wide ? "lg:[mask-image:linear-gradient(to_right,transparent,#000_10%,#000_90%,transparent)]" : ""
+                    className={`absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,#000_5%,#000_95%,transparent)] ${
+                      wide ? "lg:[mask-image:linear-gradient(to_right,transparent,#000_5%,#000_95%,transparent)]" : ""
                     }`}
                   >
                     <Image

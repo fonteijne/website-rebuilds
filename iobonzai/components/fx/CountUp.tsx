@@ -8,6 +8,8 @@ type Props = {
   to: number;
   from?: number;
   duration?: number;
+  /** Seconds between entering the viewport and the start of the count (e.g. after a Reveal). */
+  delay?: number;
   decimals?: number;
   prefix?: string;
   suffix?: string;
@@ -20,18 +22,39 @@ type Props = {
  * - eindwaarde in de server-HTML (SEO, no-JS, reduced motion);
  * - sr-only eindwaarde + aria-hidden teller, zodat screenreaders nooit "0" lezen;
  * - onzichtbare kopie van de eindwaarde die de breedte reserveert → geen layout shift;
- * - de eindwaarde blijft staan tot de telling echt start: pas dan gaat hij terug naar `from`.
+ * - de eindwaarde blijft staan tot het getal in beeld komt: pas dan gaat hij terug naar `from`.
  *   Een stat die (nog) niet in beeld is gescrold of een deeplink (/#problem, isDeepTarget) toont
- *   dus nooit "0%". Start samen met de Reveal van het eigen [data-reveal-item] (de kaart), zodat
- *   de eindwaarde niet even zichtbaar is en dan naar 0 springt;
- * - performance (gsap-performance): alleen een DOM-write als het afgeronde getal verandert, en de
- *   teller heeft `contain: size layout`, zodat zijn grootte uit de gridcel komt (de onzichtbare
- *   kopie) en een nieuwe tekst per frame de layout eromheen niet opnieuw laat berekenen.
+ *   dus nooit "0%". De terugzet gebeurt in hetzelfde frame als de start van de Reveal van het eigen
+ *   [data-reveal-item] (de kaart staat dan nog op opacity 0), dus de eindwaarde springt nooit
+ *   zichtbaar naar 0. Met `delay` begint de telling pas daarna (Problem: na de Reveal), zodat de
+ *   tekstwrites per frame niet in dezelfde frames vallen als de fade-in van de kaarten;
+ * - performance (gsap-performance): alleen een DOM-write als het afgeronde getal verandert (de
+ *   tekstnode krijgt nieuwe data, er komt geen nieuwe node), en de teller ligt absoluut over de
+ *   onzichtbare kopie (die de breedte bepaalt) met `contain: size layout`, in een inline-block en
+ *   niet in een grid: Chrome maakt een grid-kind (ook een absoluut) nooit een relayout boundary.
+ *   Zo herberekent een nieuwe tekst per frame alleen de teller zelf, niet de layout van het hele
+ *   document.
  */
+/**
+ * Number formatting without Intl during render/hydration: the first Intl constructor on a page pays
+ * the one-time ICU data load (55-75 ms at 4x CPU, measured), which landed in the hydration task.
+ * For en-US and |n| < 1000 (every stat on this site) toFixed gives exactly Intl's output (no
+ * grouping separator); anything else falls back to a lazily created Intl.NumberFormat.
+ */
+function makeFormat(locale: string, decimals: number) {
+  let intl: Intl.NumberFormat | null = null;
+  return (n: number) => {
+    if (locale === "en-US" && Math.abs(n) < 1000) return n.toFixed(decimals);
+    intl ??= new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return intl.format(n);
+  };
+}
+
 export default function CountUp({
   to,
   from = 0,
   duration = 1.8,
+  delay = 0,
   decimals = 0,
   prefix = "",
   suffix = "",
@@ -39,8 +62,8 @@ export default function CountUp({
   locale = "en-US",
 }: Props) {
   const ref = useRef<HTMLSpanElement>(null);
-  const fmt = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-  const final = prefix + fmt.format(to) + suffix;
+  const format = makeFormat(locale, decimals);
+  const final = prefix + format(to) + suffix;
 
   // Starts when the number (or the card it reveals with) enters the viewport
   // (IntersectionObserver: no layout read on mount).
@@ -51,14 +74,16 @@ export default function CountUp({
       const obj = { v: from };
       let shown = el.textContent;
       const render = () => {
-        const text = prefix + fmt.format(obj.v) + suffix;
+        const text = prefix + format(obj.v) + suffix;
         if (text === shown) return; // same rounded value: skip the write (and the relayout)
         shown = text;
-        el.textContent = text;
+        const node = el.firstChild;
+        if (node instanceof Text) node.data = text;
+        else el.textContent = text;
       };
       const count = contextSafe(() => {
         render(); // back to `from` only now: until here the server value stays visible
-        gsap.to(obj, { v: to, duration, ease: "expo.out", onUpdate: render });
+        gsap.to(obj, { v: to, duration, delay, ease: "expo.out", onUpdate: render });
       });
       const trigger = el.closest("[data-reveal-item]") ?? el;
       return observeOnce([trigger], () => count());
@@ -67,14 +92,14 @@ export default function CountUp({
   );
 
   return (
-    <span className={`relative inline-grid tabular-nums ${className}`}>
+    <span className={`relative inline-block tabular-nums ${className}`}>
       <span className="sr-only">{final}</span>
-      <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+      <span aria-hidden="true" className="invisible">
         {final}
       </span>
-      {/* Size containment: sized by the grid cell (the invisible copy), so the per-frame text
-          changes stay inside this box. It is stretched to the cell, as before. */}
-      <span ref={ref} aria-hidden="true" className="col-start-1 row-start-1 text-right [contain:size_layout]">
+      {/* Out of flow over the invisible copy (same box as the former grid cell) + size/layout
+          containment: a relayout boundary, so the per-frame text changes stay inside this box. */}
+      <span ref={ref} aria-hidden="true" className="absolute inset-0 text-right [contain:size_layout]">
         {final}
       </span>
     </span>

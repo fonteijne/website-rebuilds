@@ -11,7 +11,9 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { gsap, useGSAP, MQ, prefersReducedMotion } from "@/lib/gsap";
+import type Lenis from "lenis";
+import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { useLenis } from "@/components/providers/SmoothScroll";
 import Icon from "@/components/ui/Icon";
 import { cta, demoForm, finalCta, formCopy, site } from "@/lib/content";
 
@@ -82,12 +84,70 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
   const started = useRef(0);
   const sending = useRef(false);
   const dirty = useRef(new Set<string>());
+  /** A mouse/touch/pen press is in progress (pointerdown until its click): blur validation waits. */
+  const pressing = useRef(false);
+  /** Blur validations held back during a press: field → value at blur. */
+  const heldBlur = useRef(new Map<K, string>());
 
   useEffect(() => {
     started.current = Date.now();
   }, []);
 
   const check = (name: K, value: string) => validateValue(value, opts.rules[name], opts.labels[name]);
+
+  /**
+   * Blur validation waits until a pointer press has ended. A press blurs the focused field (on
+   * mousedown, or for a tap right before its click); showing its error at that moment pushes
+   * everything below it down before the release, so the click on a pill, a checkbox or a link
+   * (anywhere below the form too: footer links) landed next to it and was lost. The held errors
+   * show right after the click. Keyboard blur (Tab) still validates at once. Passive listeners on
+   * document, no state per event.
+   */
+  useEffect(() => {
+    let timer = 0;
+    const flush = () => {
+      const held = [...heldBlur.current];
+      heldBlur.current.clear();
+      if (held.length) setErrors((prev) => ({ ...prev, ...Object.fromEntries(held.map(([n, v]) => [n, check(n, v)])) }));
+    };
+    const end = () => {
+      if (!pressing.current) return;
+      pressing.current = false;
+      window.clearTimeout(timer);
+      // After the click's own handlers (a pill toggles, a link navigates), then show the errors.
+      timer = window.setTimeout(flush, 0);
+    };
+    const down = (e: PointerEvent) => {
+      // Except on a <select>: it opens its list on press, and the list would not follow a later shift.
+      if (e.target instanceof Element && e.target.closest("select")) return;
+      window.clearTimeout(timer);
+      pressing.current = true;
+    };
+    // A tap's mousedown/blur/click come after pointerup: wait for the click, or give up after 600 ms
+    // (long press, drag, no click).
+    const up = () => {
+      if (!pressing.current) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(end, 600);
+    };
+    const listen = { capture: true, passive: true } as const;
+    document.addEventListener("pointerdown", down, listen);
+    document.addEventListener("pointerup", up, listen);
+    document.addEventListener("pointercancel", end, listen);
+    document.addEventListener("click", end, listen);
+    // A key ends it too (a press whose release never arrived must not hold back Tab's validation).
+    document.addEventListener("keydown", end, listen);
+    return () => {
+      document.removeEventListener("pointerdown", down, listen);
+      document.removeEventListener("pointerup", up, listen);
+      document.removeEventListener("pointercancel", end, listen);
+      document.removeEventListener("click", end, listen);
+      document.removeEventListener("keydown", end, listen);
+      window.clearTimeout(timer);
+    };
+    // Mount only: `check` reads the static rules/labels passed in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const focusFirst = (names: string[]) => {
     const first = (opts.order ?? opts.fields).find((n) => names.includes(n));
@@ -143,6 +203,11 @@ export function useFormEngine<K extends string>(opts: EngineOptions<K>) {
       },
       onBlur: () => {
         if (!dirty.current.has(name) && !errors[name]) return;
+        // During a mouse/touch press: shown after its click (see the press effect above).
+        if (pressing.current) {
+          heldBlur.current.set(name, values[name]);
+          return;
+        }
         setErrors((prev) => ({ ...prev, [name]: check(name, values[name]) }));
       },
       "aria-invalid": error ? (true as const) : undefined,
@@ -263,15 +328,11 @@ export function Field({
   return (
     <div className="min-w-0">
       <label htmlFor={id} className={labelClass}>
-        {label}
-        {/* A real space (not a margin): the accessible name reads "… question (optional)" and a wrapped
+        {/* A real space (not a margin), in the same text node as the label: Chrome drops a separate
+            whitespace-only node from the accessible name ("…question(optional)"). A wrapped
             "(optional)" starts flush left. */}
-        {optional ? (
-          <>
-            {" "}
-            <span className="font-normal text-sand/60">{formCopy.optional}</span>
-          </>
-        ) : null}
+        {optional ? `${label} ` : label}
+        {optional ? <span className="font-normal text-sand/60">{formCopy.optional}</span> : null}
       </label>
       {children}
       <FieldError id={errorId} message={error} />
@@ -324,25 +385,54 @@ export function SubmitButton({ sending, label, sendingLabel }: { sending: boolea
 }
 
 /**
+ * Bring `el` fully into view at the nearest edge, like scrollIntoView({ block: "nearest" }) below the
+ * sticky header (html scroll-padding-top), but never pushing its top under the header when it is
+ * taller than the viewport. Through Lenis when it runs: a native smooth scroll was cut short ~200 ms
+ * in by the ScrollTrigger.refresh that follows the layout change (SmoothScroll's ResizeObserver).
+ * No Lenis (reduced motion): instant.
+ */
+function revealNearest(el: HTMLElement, lenis: Lenis | null) {
+  const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  const bottom = window.innerHeight - 16;
+  const r = el.getBoundingClientRect();
+  const delta = r.top < top ? r.top - top : r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0;
+  if (Math.abs(delta) < 1) return;
+  if (lenis) {
+    lenis.resize(); // the layout just changed: sync its scroll limit and position first
+    lenis.scrollTo(lenis.animatedScroll + delta);
+  } else {
+    window.scrollBy({ top: delta, behavior: "instant" });
+  }
+}
+
+/**
  * Send error: message, retry (re-submits with the kept values) and the phone number.
  * It renders above the submit button and pushed that (focused) button out of view near the bottom
- * edge, so on mount it scrolls itself into view (nearest edge, instant under reduced motion) and
- * moves focus to "Try again". role=alert still announces it; the button also carries the message
- * as its description, in case the focus change cuts the alert short.
+ * edge, so on mount it scrolls itself into view (revealNearest) and moves focus to "Try again".
+ * role=alert still announces it; the button also carries the message as its description, in case
+ * the focus change cuts the alert short.
  */
 export function FormAlert({ message }: { message: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const messageId = useId();
+  const lenis = useLenis();
 
   useEffect(() => {
-    // Only when focus is still in the form (or was lost when "Try again" unmounted while sending):
-    // don't pull back a visitor who moved on during the request.
+    const el = ref.current;
+    const form = el?.closest("form");
+    if (!el || !form) return;
+    // Only when focus is still in the form (or was lost when "Try again" unmounted while sending)
+    // and the form is still on screen: don't pull back a visitor who moved on during the request
+    // (role=alert still announces it), and never put focus on an off-screen "Try again".
     const active = document.activeElement;
-    const form = ref.current?.closest("form");
-    if (active && active !== document.body && !form?.contains(active)) return;
+    if (active && active !== document.body && !form.contains(active)) return;
+    const box = form.getBoundingClientRect();
+    if (box.bottom <= 0 || box.top >= window.innerHeight) return;
     retryRef.current?.focus({ preventScroll: true });
-    ref.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    revealNearest(el, lenis);
+    // Mount only (Lenis is created once, before any submit).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -388,7 +478,8 @@ export function PhoneCta() {
 
 /**
  * Replaces the form after sending (success) or when it isn't connected (fallback).
- * role=status + focus on the heading, so keyboard and screen-reader users land on the result.
+ * role=status + focus on the heading, so keyboard and screen-reader users land on the result; the
+ * whole panel is scrolled into view (revealNearest).
  * Motion: badge pops, check mark draws, items rise (opacity/transform only); none with reduced motion.
  */
 export function ResultPanel({
@@ -408,10 +499,16 @@ export function ResultPanel({
   const ref = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const leadRef = useRef<HTMLParagraphElement>(null);
-  const headingId = useId(); // stable id for the focused result heading (html scroll-padding-top keeps it clear of the header)
+  const headingId = useId(); // stable id for the focused result heading
+  const lenis = useLenis();
 
   useEffect(() => {
-    (headingRef.current ?? leadRef.current)?.focus();
+    (headingRef.current ?? leadRef.current)?.focus({ preventScroll: true });
+    // The panel replaces a taller form: bring all of it into view, not just the focused text (the
+    // fallback's phone button, its only action, was left below the fold at 1440×844).
+    if (ref.current) revealNearest(ref.current, lenis);
+    // Mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useGSAP(

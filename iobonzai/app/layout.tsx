@@ -83,10 +83,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SmoothScroll>
           <Header />
           {/*
-            SmoothScroll focuses <main> after a client-side route change, with a temporary
-            tabindex="-1" (removed on blur: a permanent one makes every click on plain text focus
-            <main>, and the next Tab then jumps back to the top of the page). No outline for that
-            programmatic focus; every control inside keeps its :focus-visible ring.
+            SmoothScroll focuses <main> (or the hash target) after a client-side route change, with a
+            temporary tabindex="-1", removed on blur or the next pointerdown: a lasting one makes a
+            click on plain text keep focus on <main>, and the next Tab then jumps back to the top of
+            the page. No outline for that programmatic focus (focus:outline-none here, an inline
+            outline: none from SmoothScroll on a section); every control inside keeps its
+            :focus-visible ring.
           */}
           <main id="main" className="focus:outline-none">
             {children}

@@ -11,9 +11,13 @@ import { images } from "@/lib/images";
  *
  * Layout
  * - lg: two columns. Left: eyebrow, title, lead, "What happens next" (3 steps with a vertical
- *   connector), alternative contact. Right: the form card (+ trust chips below it).
- * - Phones: title/lead → form card → what happens next (DOM order = visual order = focus order;
- *   lg uses explicit grid placement).
+ *   connector). Right: the form card, with the alternative contact in its footer (+ trust chips).
+ * - Phones: title/lead → form card → what happens next → alternative contact (DOM order = visual
+ *   order = focus order; lg uses explicit grid placement).
+ * - The alternative contact is rendered twice (lg:hidden / hidden lg:flex, so only one is ever in
+ *   the tab order): in the left column it came after the form in the DOM but sat beside its upper
+ *   half on lg, so Tab went form → back up-left → footer. CSS `order` would split DOM and visual
+ *   order again, so the block moves in the DOM instead.
  *
  * Motion (calm, once): title lines fade up with a stagger, steps and trust chips follow
  * (Reveal = ScrollTrigger.batch, once). The form card is deliberately static: the inputs are
@@ -71,6 +75,7 @@ export default function FinalCta() {
             <div className="mt-6 sm:mt-7">
               <DemoForm id="demo-form" headingId="final-demo-form-title" />
             </div>
+            <AltContact className="mt-7 hidden pt-6 lg:flex" />
           </div>
 
           <Reveal as="ul" y={10} stagger={0.06} className="mt-5 flex flex-wrap justify-center gap-2">
@@ -115,27 +120,36 @@ export default function FinalCta() {
             </ol>
           </Reveal>
 
-          {/* Static (not revealed): the phone link is always visible and focusable. */}
-          <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-sand/10 pt-7">
-            <p className="text-sand/75">{finalCta.altContact}</p>
-            <a href={cta.expert.href} className="group inline-flex min-h-11 items-center gap-3">
-              <span
-                aria-hidden
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-white/[0.05] text-sky ring-1 ring-sand/15 transition-colors duration-300 group-hover:bg-cobalt group-hover:text-white group-hover:ring-cobalt"
-              >
-                <Icon name="phone" className="size-[1.1rem]" />
-              </span>
-              <span className="font-bold text-sand">
-                <span className="sr-only">{cta.expert.label}: </span>
-                <span className="whitespace-nowrap underline decoration-sky/40 underline-offset-4 transition-colors group-hover:text-sky group-hover:decoration-sky">
-                  {cta.expert.value}
-                </span>
-              </span>
-            </a>
-          </div>
+          <AltContact className="mt-10 flex pt-7 lg:hidden" />
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * "Prefer to talk first?" + the phone link. Static (not revealed): always visible and focusable.
+ * `className` sets display (flex / hidden) and spacing per breakpoint.
+ */
+function AltContact({ className }: { className: string }) {
+  return (
+    <div className={`flex-wrap items-center gap-x-5 gap-y-3 border-t border-sand/10 ${className}`}>
+      <p className="text-sand/75">{finalCta.altContact}</p>
+      <a href={cta.expert.href} className="group inline-flex min-h-11 items-center gap-3">
+        <span
+          aria-hidden
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-white/[0.05] text-sky ring-1 ring-sand/15 transition-colors duration-300 group-hover:bg-cobalt group-hover:text-white group-hover:ring-cobalt"
+        >
+          <Icon name="phone" className="size-[1.1rem]" />
+        </span>
+        <span className="font-bold text-sand">
+          <span className="sr-only">{cta.expert.label}: </span>
+          <span className="whitespace-nowrap underline decoration-sky/40 underline-offset-4 transition-colors group-hover:text-sky group-hover:decoration-sky">
+            {cta.expert.value}
+          </span>
+        </span>
+      </a>
+    </div>
   );
 }
 
@@ -156,7 +170,10 @@ function Atmosphere() {
  * padding (inside the section, so overflow-hidden never cuts it), the pot is hidden by the card.
  * lg only: on phones the card is full width and the tree would sit behind the lead text.
  * Lazy (default), low opacity, masked to the crown (crown ≈ x 37–75%, y 13–50% of the image).
- * Same `src`, `sizes` and `quality` as the hero image, so the browser reuses the cached file.
+ * Same `src` and `quality` as the hero image and, from lg, the same `sizes` (the hero's real
+ * rendered width), so the browser picks the same file and reuses it from the cache. It renders a bit
+ * wider (672px at lg, 768px at xl vs the hero's ~59vw/800px): at 35% opacity behind a mask that small
+ * upscale doesn't show, a second download would. Below lg it is display:none (lazy: never fetched).
  */
 function Bonsai() {
   return (
@@ -168,7 +185,7 @@ function Bonsai() {
         src={images.heroBonzai}
         alt=""
         quality={75}
-        sizes="(min-width: 1024px) 46vw, 110vw"
+        sizes="(min-width: 1360px) 800px, (min-width: 1024px) 59vw, 1px"
         placeholder="blur"
         className="h-auto w-full [mask-image:radial-gradient(ellipse_46%_40%_at_56%_32%,#000_40%,transparent_100%)]"
       />

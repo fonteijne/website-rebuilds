@@ -13,16 +13,21 @@
  *      Reduced motion: instant swap. React state changes only on click/keydown, never per frame.
  *      Mid-switch the panels' `hidden` attributes are swapped directly (one DOM write, no flushSync
  *      re-render inside the ticker) and `shown` follows in a normal render with the same values.
- *      Items of hidden panels stay parked at the entrance start state (set once at idle, and again
- *      when a panel goes out), so a switch never has to re-read transforms (no clearProps).
- *    - Accessible name: aria-label "Bonzai Chat" (a plain string; Chrome glued the labelledby
- *      text into "BonzaiChat"); the visible tagline is the description (aria-describedby). axe's
- *      label-content-name-mismatch can still note the tagline at lg: accepted, since the name
- *      starts with the visible label (WCAG 2.5.3) and the tagline is announced as description.
+ *      Items of hidden panels wait in the entrance start state by CSS (globals.css: `[hidden]`, and
+ *      `[data-entering]` while the incoming panel's stagger runs), so nothing is set at idle and no
+ *      transform is parsed inside a display:none panel; the incoming tween is a plain to() that
+ *      reads its start on a rendered panel. Outgoing items are parked inline (cached transform, no
+ *      clearProps → no re-parse on the next switch).
+ *      The swap reads no layout. A panel of another height changes the page height, and
+ *      SmoothScroll's ResizeObserver on <body> already runs one debounced ScrollTrigger.refresh().
+ *    - Accessible name: the tab's visible content ("Bonzai Chat", plus the tagline on lg), so
+ *      the name contains the visible label exactly (WCAG 2.5.3; no aria-label/-describedby: those
+ *      made axe flag label-content-name-mismatch). The tabpanel is named by the short tab name.
  *    - Deep link (#platform, also after a client navigation): visible at once, no entrance.
  */
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
-import { gsap, ScrollTrigger, useGSAP, useIdleGSAP, MQ, prefersReducedMotion, isDeepTarget } from "@/lib/gsap";
+import { gsap, useGSAP, useIdleGSAP, MQ, prefersReducedMotion, isDeepTarget } from "@/lib/gsap";
+import { observeOnce } from "@/lib/inview";
 
 export type ProductTab = {
   id: string;
@@ -58,8 +63,12 @@ const useIsDesktop = () =>
   );
 
 const ITEM = "[data-tab-item]";
-/** Entrance start state of the tab items; items of hidden panels wait in it. */
+/** Entrance start state of the tab items (= the CSS state of items in hidden panels, globals.css). */
 const PARKED = { autoAlpha: 0, y: 12 } as const;
+/** Keeps the CSS start state on the incoming panel until all its staggered items have started. */
+const ENTERING = "data-entering";
+/** On the root until the entrance has run: globals.css holds the tabs and the stage in its start state. */
+const ARMED = "data-tabs-armed";
 
 export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, className = "" }: Props) {
   const root = useRef<HTMLDivElement>(null);
@@ -88,31 +97,40 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
     () => {
       const el = root.current;
       if (!el) return;
-      // Park the items of the hidden panels once, so the first switch doesn't parse them
-      // (they are inside `hidden` panels: nothing visible changes). Not under reduced motion.
-      if (!prefersReducedMotion()) {
-        panelRefs.current.forEach((panel, i) => {
-          if (panel && i !== shownRef.current) gsap.set(panel.querySelectorAll(ITEM), { ...PARKED });
-        });
-      }
       const mm = gsap.matchMedia();
       // `motion` is listed so one condition always matches: matchMedia only calls back
       // when at least one query matches (with just reduce/small, desktop would never run).
-      mm.add({ motion: MQ.motion, reduce: MQ.reduce, small: MQ.small }, (ctx) => {
+      mm.add({ motion: MQ.motion, reduce: MQ.reduce, small: MQ.small }, (ctx, safe) => {
         const { reduce, small } = ctx.conditions as { reduce: boolean; small: boolean };
         gsap.set(el, { autoAlpha: 1 });
         // Reduced motion, or a deep link (#platform): already on screen (globals.css, or the sync
         // effect above after a client navigation), no entrance.
-        if (reduce || isDeepTarget(el)) return;
-        // opacity (not autoAlpha): the tab buttons stay focusable before they scroll into view.
-        gsap.from(el.querySelectorAll("[data-tab-btn], [data-tab-stage]"), {
-          opacity: 0,
-          y: small ? 18 : 32,
-          duration: small ? 0.75 : 1,
-          ease: "power3.out",
-          stagger: 0.08,
-          scrollTrigger: { trigger: el, start: "top 85%", once: true },
-        });
+        if (reduce || !safe || isDeepTarget(el)) return;
+        // Start state in CSS (globals.css, [data-tabs-armed]; opacity, not visibility: the tab
+        // buttons stay focusable before they scroll into view) and a one-shot IntersectionObserver
+        // instead of a ScrollTrigger: the setup measures nothing and parses no transform (a
+        // from() + ScrollTrigger here was a 40+ ms idle task on a throttled phone).
+        el.setAttribute(ARMED, "");
+        let entered = false;
+        const enter = safe(() => {
+          if (entered) return;
+          entered = true;
+          gsap.to(el.querySelectorAll("[data-tab-btn], [data-tab-stage]"), {
+            opacity: 1,
+            y: 0,
+            duration: small ? 0.75 : 1,
+            ease: "power3.out",
+            stagger: 0.08,
+          });
+        }) as () => void;
+        const stop = observeOnce([el], enter, "0px 0px -15% 0px");
+        // Keyboard users can tab into a tab before it scrolls in: show it right away.
+        el.addEventListener("focusin", enter);
+        return () => {
+          stop();
+          el.removeEventListener("focusin", enter);
+          el.removeAttribute(ARMED);
+        };
       });
       return () => mm.revert();
     },
@@ -130,6 +148,7 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
 
     if (prefersReducedMotion()) {
       gsap.set(allItems(), { clearProps: "opacity,visibility,transform" });
+      panelRefs.current.forEach((panel) => panel?.removeAttribute(ENTERING));
       shownRef.current = next;
       setShown(next);
       return;
@@ -137,19 +156,20 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
 
     // Back to the panel that is still on screen (fast double press): just settle it again.
     if (next === current) {
+      const panel = panelRefs.current[current];
       switchTl.current = gsap.to(itemsOf(current), {
         autoAlpha: 1,
         y: 0,
         duration: 0.3,
         stagger: 0.03,
         overwrite: "auto",
+        onComplete: () => panel?.removeAttribute(ENTERING),
       });
       return;
     }
 
     const outgoing = itemsOf(current);
     const incoming = itemsOf(next);
-    const heightBefore = root.current?.offsetHeight ?? 0;
 
     switchTl.current = gsap
       .timeline({ defaults: { overwrite: "auto" } })
@@ -160,19 +180,30 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
         // afterwards, so it never fights these writes; aria-selected/tabindex follow `selected`.
         const from = panelRefs.current[current];
         const to = panelRefs.current[next];
-        if (from) from.hidden = true;
-        if (to) to.hidden = false;
+        if (from) {
+          from.hidden = true;
+          from.removeAttribute(ENTERING); // [hidden] parks it now (a killed entrance can leave it on)
+        }
+        if (to) {
+          to.setAttribute(ENTERING, "");
+          to.hidden = false;
+        }
         shownRef.current = next;
         setShown(next);
         // Outgoing items are hidden now: park them at the start state for their next entrance
         // (cached transform, no clearProps → no re-parse on the next switch).
         gsap.set(outgoing, { ...PARKED });
-        // Panels differ in height on small screens: keep later ScrollTriggers in place.
-        if ((root.current?.offsetHeight ?? 0) !== heightBefore) ScrollTrigger.refresh();
       })
-      // immediateRender (fromTo default) parks the still-hidden incoming items at the start state
-      // (a no-op when they are already parked; needed before the idle setup has run).
-      .fromTo(incoming, { ...PARKED }, { autoAlpha: 1, y: 0, duration: 0.45, ease: "power3.out", stagger: 0.06 });
+      // A plain to(): each item reads its start (CSS-parked, or parked inline before) when its
+      // stagger slot begins, on the now rendered panel.
+      .to(incoming, {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.45,
+        ease: "power3.out",
+        stagger: 0.06,
+        onComplete: () => panelRefs.current[next]?.removeAttribute(ENTERING),
+      });
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -231,8 +262,6 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
               role="tab"
               aria-selected={isSelected}
               aria-controls={`${idPrefix}-panel-${tab.id}`}
-              aria-label={`${tab.name} ${tab.nameStrong}`}
-              aria-describedby={`${idPrefix}-tabdesc-${tab.id}`}
               tabIndex={isSelected ? 0 : -1}
               onClick={() => {
                 if (!isSelected) activate(i);
@@ -284,12 +313,14 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
                 </span>
                 <span className="flex min-w-0 flex-col">
                   {/* The space sits between the spans (not inside the first): Chrome dropped it there. */}
-                  <span className="truncate lg:text-[1.375rem] lg:leading-tight lg:tracking-[-0.01em]">
+                  <span
+                    id={`${idPrefix}-tabname-${tab.id}`}
+                    className="truncate lg:text-[1.375rem] lg:leading-tight lg:tracking-[-0.01em]"
+                  >
                     <span className="max-lg:sr-only">{tab.name}</span>{" "}
                     <strong className="font-bold">{tab.nameStrong}</strong>
                   </span>
                   <span
-                    id={`${idPrefix}-tabdesc-${tab.id}`}
                     className={`mt-1.5 hidden text-sm leading-snug transition-colors duration-300 lg:block ${
                       isSelected ? "text-sand/85" : "text-sand/65"
                     }`}
@@ -313,7 +344,7 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
             }}
             id={`${idPrefix}-panel-${tabs[i].id}`}
             role="tabpanel"
-            aria-labelledby={`${idPrefix}-tab-${tabs[i].id}`}
+            aria-labelledby={`${idPrefix}-tabname-${tabs[i].id}`}
             tabIndex={0}
             hidden={i !== shown}
             className="rounded-[var(--radius-panel)]"

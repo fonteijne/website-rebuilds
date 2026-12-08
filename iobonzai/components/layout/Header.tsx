@@ -1,19 +1,21 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { gsap, ScrollTrigger, useGSAP, MQ } from "@/lib/gsap";
-import { useLenis } from "@/components/providers/SmoothScroll";
+import { followFragment, useLenis } from "@/components/providers/SmoothScroll";
 import { cta, nav, site } from "@/lib/content";
 import Logo from "@/components/ui/Logo";
 import Icon from "@/components/ui/Icon";
-import HomeLink from "@/components/ui/HomeLink";
+import HomeLink, { PageLink } from "@/components/ui/HomeLink";
 import DemoCtaLink from "@/components/ui/DemoCtaLink";
+import Reassurance from "@/components/ui/Reassurance";
 
-/** Makes everything outside the header inert while the menu is open (see the Header notes below). */
-function setPageInert(on: boolean) {
-  document.getElementById("main")?.toggleAttribute("inert", on);
-  document.querySelector("footer")?.toggleAttribute("inert", on);
+/** Hides everything outside the header from screen readers while the menu is open (see the Header notes below). */
+function setPageHidden(on: boolean) {
+  for (const el of [document.getElementById("main"), document.querySelector("footer")]) {
+    if (on) el?.setAttribute("aria-hidden", "true");
+    else el?.removeAttribute("aria-hidden");
+  }
 }
 
 /**
@@ -29,12 +31,16 @@ function setPageInert(on: boolean) {
  * Mobile menu: disclosure pattern (toggle with aria-expanded/aria-controls) plus a focus trap,
  * not an aria-modal dialog. The visible close control is the toggle in the header bar, outside
  * the panel: aria-modal hides it in screen readers that honour aria-modal (VoiceOver) and is
- * ignored by others. Instead the browser itself makes the menu modal for every AT, keyboard and
- * pointer: `inert` on <main>/<footer> (set one frame after opening, see the INP note below), while
- * the header bar (logo, CTA, close toggle) stays reachable. Focus moves to the first menu link on
- * open, Tab cycles through the visible header controls, Esc closes and returns focus to the toggle,
- * and the page behind is locked while open: Lenis paused plus html[data-menu-open] (overflow: clip
- * in globals.css, the lock under reduced motion) (gsap-skills: gsap-react contextSafe for handlers).
+ * ignored by others. Instead the page behind is out of reach while open, while the header bar
+ * (logo, CTA, close toggle) stays reachable: aria-hidden on <main>/<footer> for screen readers
+ * (browse mode, VoiceOver swipe), the Tab trap below for the keyboard, and the opaque full-screen
+ * panel for the pointer. Not `inert`: toggling it restyles ~1800 elements (60-140 ms at 4x CPU)
+ * inside the tap that opens or closes the menu or follows a menu link, which made those the slowest
+ * interactions on the page (INP 140-216 ms); aria-hidden matches no style, so it is a few attribute
+ * writes. Focus moves to the first menu link on open, Tab cycles through the visible header controls,
+ * Esc closes and returns focus to the toggle, and the page behind is locked while open: Lenis paused
+ * plus html[data-menu-open] (overflow: clip in globals.css, the lock under reduced motion)
+ * (gsap-skills: gsap-react contextSafe for handlers).
  */
 export default function Header() {
   const ref = useRef<HTMLElement>(null);
@@ -95,17 +101,33 @@ export default function Header() {
   });
 
   // Passed to the header and menu links. With the menu open it releases the page synchronously,
-  // inside the click: the click then reaches Lenis' anchor handler (on window) with Lenis running
-  // (a stopped Lenis ignores "#section" links) and the browser's fragment navigation lands in an
-  // unlocked page with a <main> that is no longer inert. The effect below repeats this on commit
-  // (a no-op by then).
+  // inside the click (Lenis running again, scroll lock and aria-hidden off), so what the link does
+  // next lands in an unlocked page: a stopped Lenis ignores scrollTo() (DemoCtaLink on /demo) and
+  // "#section" links. The effect below repeats this on commit (a no-op by then).
   const close = useCallback(() => {
     if (!open) return;
     lenis?.start(); // before the attribute writes: start() reads the scroll position (layout)
     document.documentElement.removeAttribute("data-menu-open");
-    setPageInert(false);
+    setPageHidden(false);
     setOpen(false);
   }, [open, lenis]);
+
+  // Menu section links on "/" (plain "#section" anchors, see HomeLink): close the menu in the tap and
+  // follow the link once that frame has painted. The fragment navigation plus Lenis' first scroll
+  // step (painting the section) in the same frame was most of what was left of this tap's INP.
+  // stopPropagation keeps Lenis' own anchor handler (on window) out of the tap; followFragment does
+  // that scroll, the native fragment navigation (:target, focus starting point) and the router-state
+  // copy. Links to another route (next/link on other pages) and modified clicks just close.
+  const followMenuLink = (e: MouseEvent<HTMLAnchorElement>) => {
+    const url = new URL(e.currentTarget.href);
+    const here = window.location;
+    const samePage = url.hash !== "" && url.pathname === here.pathname && url.search === here.search;
+    if (!samePage || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return close();
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+    requestAnimationFrame(() => window.setTimeout(() => followFragment(url, lenis)));
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -113,35 +135,26 @@ export default function Header() {
       lenis?.start(); // first, as on open: it reads the scroll position before the writes below
       animatePanel(false);
       root.removeAttribute("data-menu-open");
-      setPageInert(false);
+      setPageHidden(false);
       return;
     }
     // INP: Lenis first (stop() reads the scroll position, a forced layout that is still cheap here),
-    // then the panel and the scroll lock on <html> (synchronous, also under reduced motion), then focus.
+    // then the panel, the scroll lock on <html> and aria-hidden (synchronous, also under reduced
+    // motion), then focus.
     lenis?.stop();
     animatePanel(true);
     root.setAttribute("data-menu-open", "");
+    setPageHidden(true);
     // Synchronous: the panel is display:flex and not inert by now (see animatePanel).
     panelRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus();
-    // inert on <main>/<footer> restyles ~1800 elements (60-140 ms at 4x CPU, inside the click's
-    // frame it was most of the menu's INP). Set it after the panel's first paint instead: until
-    // then the full-screen panel takes the pointer and the Tab trap below keeps the keyboard in.
-    let timer = 0;
-    const frame = requestAnimationFrame(() => {
-      timer = window.setTimeout(() => setPageInert(true));
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-      setPageInert(false);
-    };
+    return () => setPageHidden(false);
     // animatePanel is stable via contextSafe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lenis]);
 
   // Esc closes and returns focus to the toggle; Tab cycles through the visible header controls
-  // (logo, CTA, toggle) and the panel. The rest of the page is inert while open (from the frame
-  // after opening; this trap already covers the keyboard before that).
+  // (logo, CTA, toggle) and the panel. The page behind is only aria-hidden (not inert, see the notes
+  // above), so this trap is what keeps the keyboard out of it.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -258,17 +271,17 @@ export default function Header() {
           <ul className="flex flex-col">
             {nav.map((item) => (
               <li key={item.href} data-menu-item className="border-b border-sand/10">
-                <HomeLink href={item.href} onClick={close} className="flex items-center justify-between py-5 text-3xl tracking-tight text-white">
+                <HomeLink href={item.href} onClick={followMenuLink} className="flex items-center justify-between py-5 text-3xl tracking-tight text-white">
                   {item.label}
                   <Icon name="arrow" className="size-5 text-sky" />
                 </HomeLink>
               </li>
             ))}
             <li data-menu-item className="border-b border-sand/10">
-              <Link href={cta.contact.href} onClick={close} className="flex items-center justify-between py-5 text-3xl tracking-tight text-white">
+              <PageLink href={cta.contact.href} onClick={close} className="flex items-center justify-between py-5 text-3xl tracking-tight text-white">
                 {cta.contact.label}
                 <Icon name="arrow" className="size-5 text-sky" />
-              </Link>
+              </PageLink>
             </li>
           </ul>
         </nav>
@@ -288,7 +301,10 @@ export default function Header() {
               <span className="whitespace-nowrap">{cta.expert.value}</span>
             </span>
           </a>
-          <p className="mt-2 text-center text-sm text-sand/60">{cta.reassurance}</p>
+          {/* Two nowrap promises; they wrap between, not inside, if a narrow screen needs it. */}
+          <p className="mt-2 text-center text-sm text-sand/60">
+            <Reassurance className="justify-center" />
+          </p>
         </div>
       </div>
     </header>

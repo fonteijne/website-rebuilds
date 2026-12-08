@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, ScrollTrigger, useIdleGSAP, MQ } from "@/lib/gsap";
+import { gsap, ScrollTrigger, useGSAP, onIdle, MQ } from "@/lib/gsap";
 import { hero } from "@/lib/content";
 import Logo from "@/components/ui/Logo";
 import Icon from "@/components/ui/Icon";
@@ -11,13 +11,18 @@ import Icon from "@/components/ui/Icon";
  * greeting, prompt and an on-brand answer. Pure HTML/CSS + one GSAP timeline that plays
  * once when the hero is visible (gsap-skills: gsap-react, gsap-timeline, gsap-performance).
  *
- * - SSR renders the "start" state; elements that appear later are hidden only when JS runs
- *   (`[.js_&]:` variants), so without JS the mock is still a clean, readable UI. Because CSS
- *   already hides them, the setup runs in an idle callback (useIdleGSAP), not in the hydration
- *   commit; at desktop the intro just starts one idle callback later.
+ * - SSR renders the "start" state only where it will play: the prompt, answer and tags are
+ *   hidden and the placeholder shown only when JS runs and motion is allowed
+ *   (`motion-safe:[.js_&]:` variants). Without JS (or after the layout's 4 s failsafe) and under
+ *   reduced motion the first paint is already the end state: typed prompt, no placeholder, the
+ *   answer. Reduced motion only moves the picker to the picked model, in the hydration commit.
+ * - matchMedia is set up at hydration (cheap); the motion timeline and its ScrollTrigger (which
+ *   measures the layout) are built in an idle callback (onIdle), not in the hydration commit.
+ *   CSS already shows its start state, so at desktop the intro just starts one idle callback later.
  * - The whole intro is about 4 s of motion (WCAG 2.2.2: auto-playing motion under 5 s needs no
- *   pause control): one glide to the picked model, capped typing time, a short answer phase.
- * - Reduced motion: jump to the final state, no movement.
+ *   pause control): one glide to the picked model, capped typing time, a short answer phase. Once
+ *   it has started it never replays: a rebuild (picker breakpoint) jumps to the end state.
+ * - Reduced motion: the final state, no movement.
  * - Transform/opacity only; the typing effect reveals pre-rendered characters (no text
  *   updates per frame, no React state).
  * - Decorative: the whole mock is aria-hidden (the hero copy carries the message).
@@ -53,19 +58,23 @@ export default function HeroMock() {
   // The model that gets picked in the animation (Anthropic, last item).
   const pickIndex = mock.models.length - 1;
 
-  useIdleGSAP(
+  useGSAP(
     () => {
       const el = root.current;
       if (!el) return;
       const q = gsap.utils.selector(el);
       const mm = gsap.matchMedia();
-      // Set when the intro has finished, so a rebuild (e.g. rotating a phone across a breakpoint)
-      // shows the end state instead of replaying the whole sequence.
+      // Set when the intro starts (not when it finishes), so a rebuild mid-intro (rotating a tablet,
+      // a split-screen resize across the picker breakpoint) shows the end state instead of replaying
+      // the sequence from the start: total motion stays under 5 s.
       let played = false;
+      // No `.js` gate (layout failsafe removed it: hydration took > 4 s): the hidden-start CSS no
+      // longer applies, so show the end state instead of an intro without its start state.
+      const gated = () => document.documentElement.classList.contains("js");
 
       // `picker` is a condition so the timeline is rebuilt when the model list appears or
       // disappears: its steps and offsets depend on that layout.
-      mm.add({ reduce: MQ.reduce, motion: MQ.motion, picker: PICKER_MQ }, (ctx) => {
+      mm.add({ reduce: MQ.reduce, motion: MQ.motion, picker: PICKER_MQ }, (ctx, contextSafe) => {
         const { reduce, picker } = ctx.conditions as { reduce: boolean; picker: boolean };
         const highlight = q("[data-highlight]")[0] as HTMLElement | undefined;
         const items = q("[data-model]") as HTMLElement[];
@@ -85,58 +94,68 @@ export default function HeroMock() {
           setActive(pickIndex);
         };
 
-        // No `.js` gate (layout failsafe removed it: hydration took > 4 s): the hidden-start CSS no
-        // longer applies, so show the end state instead of an intro without its start state.
-        if (reduce || played || !document.documentElement.classList.contains("js")) {
+        // Reduced motion (CSS already shows the rest of the end state), an intro that has started,
+        // or no `.js` gate: the end state, right here (for reduced motion: in the hydration commit).
+        if (reduce || played || !gated()) {
           final();
           return reset;
         }
 
-        // [data-char] and [data-late] start at opacity 0 via CSS (`[.js_&]:opacity-0`), so no
-        // gsap.set for them: the tweens below read that as their start value. Only the answer
-        // lines need a start transform (inside the hidden answer card, so nothing flashes).
-        gsap.set(q("[data-line]"), { scaleX: 0, transformOrigin: "left center" });
+        // Motion: build the timeline when the main thread is idle. contextSafe records it in this
+        // matchMedia context, so a breakpoint change reverts it like anything created right here.
+        const build = contextSafe!(() => {
+          if (played || !gated()) return final();
 
-        const tl = gsap.timeline({
-          paused: true,
-          defaults: { ease: "power3.out" },
-          onComplete: () => {
-            played = true;
-          },
-        });
-        // Timings keep the whole intro around 4 s (WCAG 2.2.2), see the header comment.
-        // 1. cursor glides to the picked model in one move, highlight follows (where the picker is shown)
-        if (pickerVisible && highlight) {
-          tl.fromTo(q("[data-cursor]"), { autoAlpha: 0, x: 40, y: 10 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.45 }, 0.3);
-          tl.to(highlight, { y: offsetOf(pickIndex), duration: 0.55, ease: "power2.inOut" }, ">+0.1");
-          tl.to(q("[data-cursor]"), { y: offsetOf(pickIndex), duration: 0.55, ease: "power2.inOut" }, "<");
-          tl.add(() => setActive(pickIndex));
-          tl.to(q("[data-check]"), { scale: 1.25, duration: 0.12, yoyo: true, repeat: 1 }, "<");
-          tl.to(q("[data-cursor]"), { autoAlpha: 0, duration: 0.25 }, ">+0.1");
-          tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.15 }, "<");
-        } else {
-          tl.add(() => setActive(pickIndex), 0.3);
-          tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.15 }, ">");
-        }
-        // 2. prompt types in: at most ~1 s however long the prompt copy is
-        const typeStep = Math.min(0.022, 1 / Math.max(1, chars.length - 1));
-        tl.to(q("[data-char]"), { autoAlpha: 1, duration: 0.01, stagger: typeStep, ease: "none" }, ">");
-        // 3. send → answer builds up
-        tl.to(q("[data-send]"), { scale: 0.86, duration: 0.1, yoyo: true, repeat: 1 }, ">+0.1");
-        tl.fromTo(q("[data-answer]"), { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.4 }, ">");
-        tl.to(q("[data-line]"), { scaleX: 1, duration: 0.5, stagger: 0.07, ease: "power2.out" }, "<+0.1");
-        tl.fromTo(q("[data-tag]"), { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.06 }, ">-0.2");
+          // [data-char] and [data-late] start at opacity 0 via CSS (`motion-safe:[.js_&]:opacity-0`),
+          // so no gsap.set for them: the tweens below read that as their start value. Only the answer
+          // lines need a start transform (inside the hidden answer card, so nothing flashes).
+          gsap.set(q("[data-line]"), { scaleX: 0, transformOrigin: "left center" });
 
-        // Play once the mock is on screen; pause if it leaves before finishing.
-        const st = ScrollTrigger.create({
-          trigger: el,
-          start: "top 85%",
-          end: "bottom top",
-          onToggle: (self) => (self.isActive ? tl.play() : tl.pause()),
+          const tl = gsap.timeline({
+            paused: true,
+            defaults: { ease: "power3.out" },
+            onStart: () => {
+              played = true;
+            },
+          });
+          // Timings keep the whole intro around 4 s (WCAG 2.2.2), see the header comment.
+          // 1. cursor glides to the picked model in one move, highlight follows (where the picker is shown)
+          if (pickerVisible && highlight) {
+            tl.fromTo(q("[data-cursor]"), { autoAlpha: 0, x: 40, y: 10 }, { autoAlpha: 1, x: 0, y: 0, duration: 0.45 }, 0.3);
+            tl.to(highlight, { y: offsetOf(pickIndex), duration: 0.55, ease: "power2.inOut" }, ">+0.1");
+            tl.to(q("[data-cursor]"), { y: offsetOf(pickIndex), duration: 0.55, ease: "power2.inOut" }, "<");
+            tl.add(() => setActive(pickIndex));
+            tl.to(q("[data-check]"), { scale: 1.25, duration: 0.12, yoyo: true, repeat: 1 }, "<");
+            tl.to(q("[data-cursor]"), { autoAlpha: 0, duration: 0.25 }, ">+0.1");
+            tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.15 }, "<");
+          } else {
+            tl.add(() => setActive(pickIndex), 0.3);
+            tl.to(q("[data-placeholder]"), { autoAlpha: 0, duration: 0.15 }, ">");
+          }
+          // 2. prompt types in: at most ~1 s however long the prompt copy is
+          const typeStep = Math.min(0.022, 1 / Math.max(1, chars.length - 1));
+          tl.to(q("[data-char]"), { autoAlpha: 1, duration: 0.01, stagger: typeStep, ease: "none" }, ">");
+          // 3. send → answer builds up
+          tl.to(q("[data-send]"), { scale: 0.86, duration: 0.1, yoyo: true, repeat: 1 }, ">+0.1");
+          tl.fromTo(q("[data-answer]"), { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.4 }, ">");
+          tl.to(q("[data-line]"), { scaleX: 1, duration: 0.5, stagger: 0.07, ease: "power2.out" }, "<+0.1");
+          tl.fromTo(q("[data-tag]"), { y: 10 }, { autoAlpha: 1, y: 0, duration: 0.3, stagger: 0.06 }, ">-0.2");
+
+          // Play once the mock is on screen; pause if it leaves before finishing.
+          const st = ScrollTrigger.create({
+            trigger: el,
+            start: "top 85%",
+            end: "bottom top",
+            onToggle: (self) => (self.isActive ? tl.play() : tl.pause()),
+          });
+          return () => {
+            st.kill();
+            tl.kill();
+          };
         });
+        const cancel = onIdle(build as () => void); // (gsap types contextSafe as returning Function)
         return () => {
-          st.kill();
-          tl.kill();
+          cancel();
           reset();
         };
       });
@@ -217,7 +236,7 @@ export default function HeroMock() {
             <div
               data-answer
               data-late
-              className="rounded-xl bg-night/70 p-3 ring-1 ring-sand/10 [.js_&]:opacity-0"
+              className="rounded-xl bg-night/70 p-3 ring-1 ring-sand/10 motion-safe:[.js_&]:opacity-0"
             >
               <div className="flex items-center gap-2">
                 <span className="grid size-6 place-items-center rounded-full bg-cobalt">
@@ -236,7 +255,7 @@ export default function HeroMock() {
                     key={t}
                     data-tag
                     data-late
-                    className="inline-flex items-center gap-1 rounded-full bg-cobalt/25 px-2 py-0.5 text-[0.65rem] font-bold text-sky ring-1 ring-sky/25 [.js_&]:opacity-0"
+                    className="inline-flex items-center gap-1 rounded-full bg-cobalt/25 px-2 py-0.5 text-[0.65rem] font-bold text-sky ring-1 ring-sky/25 motion-safe:[.js_&]:opacity-0"
                   >
                     <Icon name="check" className="size-3" strokeWidth={2.4} />
                     {t}
@@ -248,11 +267,13 @@ export default function HeroMock() {
             {/* Composer */}
             <div className="rounded-xl bg-[#3c3c47]/70 p-3 ring-1 ring-sand/10">
               <p className="relative min-h-[2.6em] text-[0.8rem] leading-snug text-sand">
-                <span data-placeholder className="absolute inset-0 text-sand/45">
+                {/* Start state only where the intro plays (JS + motion): otherwise the typed prompt shows
+                    and the placeholder would overlap it. */}
+                <span data-placeholder className="absolute inset-0 text-sand/45 opacity-0 motion-safe:[.js_&]:opacity-100">
                   {mock.inputPlaceholder}
                 </span>
                 {chars.map((c, i) => (
-                  <span key={i} data-char className="[.js_&]:opacity-0">
+                  <span key={i} data-char className="motion-safe:[.js_&]:opacity-0">
                     {c}
                   </span>
                 ))}

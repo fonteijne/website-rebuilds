@@ -27,7 +27,8 @@
  * desktop CSS shows only the first screenshot in the frame (or, for a deep link to an item, that
  * item's screenshot: [data-showcase] rules in globals.css) and all text at full opacity.
  * A deep link that arrives by client navigation (no :target) un-hides the root synchronously at
- * mount instead of waiting for the idle setup (isDeepTarget).
+ * mount instead of waiting for the idle setup (isDeepTarget), and at desktop shows the targeted
+ * item's screenshot right away.
  *
  * Nudged screenshots (optical centring) are clipped by their own box, so the translated
  * transparent canvas can never widen the page (it did at 420–720px).
@@ -110,16 +111,35 @@ function FrameChrome({ className = "", panel = false }: { className?: string; pa
   );
 }
 
+/** Index of the item the URL hash points to (its article, or an alias inside it), else -1. */
+function hashedIndex(blocks: HTMLElement[]): number {
+  let id = window.location.hash.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    /* malformed escape: use the raw hash */
+  }
+  const t = (id && document.getElementById(id)) || document.querySelector(":target");
+  return t ? blocks.findIndex((b) => b === t || b.contains(t)) : -1;
+}
+
 export default function StickyShowcase({ items, className = "" }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const count = items.length;
+  /** The deep-link screenshot swap below, undone when the idle setup takes over. */
+  const early = useRef<gsap.core.Tween | null>(null);
 
   // Deep link after a client navigation (pushState sets no :target, so the CSS shortcut misses
-  // it): show the root at once; the idle setup below skips the entrance for the same reason.
+  // it): show the root at once, and at desktop the targeted item's screenshot in the frame (not the
+  // first one until the idle setup runs). The idle setup below skips the entrance for the same reason.
   useGSAP(
     () => {
       const el = root.current;
-      if (el && isDeepTarget(el)) gsap.set(el, { autoAlpha: 1 });
+      if (!el || !isDeepTarget(el)) return;
+      gsap.set(el, { autoAlpha: 1 });
+      if (!window.matchMedia(MQ.desktop).matches) return;
+      const index = hashedIndex(Array.from(el.querySelectorAll<HTMLElement>("[data-block]")));
+      if (index >= 0) early.current = gsap.set(el.querySelectorAll("[data-shot]"), { opacity: (i: number) => (i === index ? 1 : 0) });
     },
     { scope: root },
   );
@@ -128,6 +148,10 @@ export default function StickyShowcase({ items, className = "" }: Props) {
     () => {
       const el = root.current;
       if (!el) return;
+      // Drop the early swap's inline opacities first: the matchMedia setup below sets its own, and a
+      // later switch to the stacked layout (below lg) must not revert to hidden screenshots.
+      early.current?.revert();
+      early.current = null;
       const blocks = Array.from(el.querySelectorAll<HTMLElement>("[data-block]"));
       const shots = Array.from(el.querySelectorAll<HTMLElement>("[data-shot]"));
       const steps = Array.from(el.querySelectorAll<HTMLElement>("[data-step]"));

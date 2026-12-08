@@ -1,6 +1,6 @@
 import SectionHeading from "@/components/ui/SectionHeading";
 import Button from "@/components/ui/Button";
-import Icon from "@/components/ui/Icon";
+import Reassurance from "@/components/ui/Reassurance";
 import Reveal from "@/components/fx/Reveal";
 import Magnet from "@/components/fx/Magnet";
 import FloatingOrbs from "@/components/fx/FloatingOrbs";
@@ -63,17 +63,18 @@ export default function DemoBand() {
               ))}
             </Reveal>
 
-            <Reveal y={16} className="mt-9 flex flex-col items-start gap-5 sm:mt-10 sm:flex-row sm:items-center sm:gap-6">
+            {/* The chip (~320px) only fits beside the button from xl; below that it takes its own row,
+                where it stays on one line from sm. Below sm the two promises may wrap onto two lines,
+                so there it is plain text, not a pill (a wrapped pill keeps its full width and leaves
+                an empty end). */}
+            <Reveal y={16} className="mt-9 flex flex-col items-start gap-5 sm:mt-10 xl:flex-row xl:items-center xl:gap-6">
               <Magnet>
                 <Button href={demoBand.cta.href} variant="secondary" arrow>
                   {demoBand.cta.label}
                 </Button>
               </Magnet>
-              {/* text-balance: when the chip wraps (320-375, 1024) the lines split evenly instead of
-                  leaving a lone last word. */}
-              <p className="chip text-sand/90">
-                <Icon name="check" className="size-4 shrink-0 text-cyan" />
-                <span className="text-balance">{demoBand.reassurance}</span>
+              <p className="chip text-sand/90 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+                <Reassurance text={demoBand.reassurance} />
               </p>
             </Reveal>
           </div>

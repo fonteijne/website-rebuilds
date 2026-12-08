@@ -14,8 +14,8 @@ import type { ReactNode } from "react";
  *   anchors, http(s) with rel="noopener noreferrer", mailto:/tel:. Any other scheme
  *   (javascript:, data:, …) is rendered as plain text;
  * - unordered and ordered lists, nested by indentation, tight and loose;
- * - GFM tables (in a focusable, horizontally scrollable region), blockquotes, horizontal
- *   rules, fenced code blocks;
+ * - GFM tables (in a focusable, horizontally scrollable region with a right-edge fade while
+ *   columns are hidden), blockquotes, horizontal rules, fenced code blocks;
  * - HTML comments are dropped. Any other HTML is shown as text: everything goes through
  *   React's escaping, there is no dangerouslySetInnerHTML.
  */
@@ -655,14 +655,19 @@ function renderBlock(b: MdBlock, key: number, ctx: RenderCtx): ReactNode {
     case "table":
       return (
         // Scrolls on its own at 360px instead of widening the page; focusable for keyboard scrolling.
+        // Narrower than the table (container query on the region, < 40rem): a fade sticks to the right
+        // edge, so the cut-off column reads as "more to the right" (the sky glow from LegalPage alone
+        // was too faint). The table gets 2.5rem more room, all of it as right padding in the last
+        // column, so at the end of the scroll the fade lies on that padding and no text is faded.
+        // Decorative, no JS, no layout shift.
         <div
           key={key}
           role="region"
           aria-label={b.label}
           tabIndex={0}
-          className="mt-6 overflow-x-auto rounded-2xl border border-sand/15 bg-white/[0.02]"
+          className="@container mt-6 flex overflow-x-auto rounded-2xl border border-sand/15 bg-white/[0.02]"
         >
-          <table className="w-full min-w-[40rem] border-collapse text-left text-[0.9375rem] leading-relaxed">
+          <table className="w-full min-w-[40rem] shrink-0 border-collapse text-left text-[0.9375rem] leading-relaxed @max-[40rem]:min-w-[42.5rem] @max-[40rem]:[&_tr>:last-child]:pr-14">
             <thead>
               <tr className="bg-white/[0.04]">
                 {b.head.map((cell, c) => (
@@ -688,6 +693,10 @@ function renderBlock(b: MdBlock, key: number, ctx: RenderCtx): ReactNode {
               ))}
             </tbody>
           </table>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none sticky right-0 -ml-10 hidden w-10 shrink-0 bg-linear-to-l from-[color-mix(in_srgb,var(--color-night)_98%,white)] from-15% to-transparent @max-[40rem]:block"
+          />
         </div>
       );
 

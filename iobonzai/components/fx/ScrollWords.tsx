@@ -17,13 +17,15 @@
  *   ~3.7:1 on ink and night; 0.15 was ~1.6:1), and the scrub ends when the heading's bottom
  *   reaches 70% of the viewport, so the sentence is fully lit while still in the lower part of
  *   the screen instead of only once it has passed the middle.
+ * - SplitText is loaded on demand (loadSplitText, shared with SplitHeading) from the idle setup;
+ *   the sentence stays in its pre-split state until it has arrived, and is shown unsplit if the
+ *   load fails.
+ * - Deep link into the section (/#built-by-io): shown at mount, so the `:target` CSS (which only
+ *   holds until hydration) never hands over to a hidden heading before the idle setup.
  */
 import { useRef, type ElementType, type ReactNode } from "react";
-import { SplitText } from "gsap/SplitText";
-import { gsap, useIdleGSAP, MQ } from "@/lib/gsap";
-
-// Registered here, not in lib/gsap.ts: only the home page splits text, so other routes don't load it.
-if (typeof window !== "undefined") gsap.registerPlugin(SplitText);
+import type { SplitText } from "gsap/SplitText";
+import { gsap, useGSAP, useIdleGSAP, MQ, isDeepTarget, loadSplitText } from "@/lib/gsap";
 
 type Props = {
   as?: ElementType;
@@ -47,6 +49,15 @@ export default function ScrollWords({
 }: Props) {
   const ref = useRef<HTMLElement>(null);
 
+  // Synchronous: a deep-linked heading is visible from hydration on (cheap check only).
+  useGSAP(
+    () => {
+      const el = ref.current;
+      if (el && isDeepTarget(el)) gsap.set(el, { autoAlpha: 1 });
+    },
+    { scope: ref },
+  );
+
   useIdleGSAP(
     () => {
       const el = ref.current;
@@ -58,26 +69,38 @@ export default function ScrollWords({
         gsap.set(el, { autoAlpha: 1 });
       });
 
-      mm.add(MQ.motion, () => {
-        // span wrappers: valid inside headings; only opacity animates, so inline boxes are fine.
-        const split = SplitText.create(el, { type: "words", tag: "span", wordsClass: "scroll-word" });
-        gsap.set(el, { autoAlpha: 1 });
+      mm.add(MQ.motion, (_ctx, contextSafe) => {
+        if (!contextSafe) return;
+        let split: SplitText | undefined;
+        let alive = true; // false once reverted (unmount or media change) while the load is pending
+        const setup = contextSafe((Split: typeof SplitText) => {
+          if (!alive) return;
+          // span wrappers: valid inside headings; only opacity animates, so inline boxes are fine.
+          split = Split.create(el, { type: "words", tag: "span", wordsClass: "scroll-word" });
+          gsap.set(el, { autoAlpha: 1 });
 
-        // One scrubbed ScrollTrigger for the whole sentence; the stagger turns the scroll range
-        // into a reading wave (each word fades over roughly a third of the range).
-        gsap.fromTo(
-          split.words,
-          { opacity: baseOpacity },
-          {
-            opacity: 1,
-            ease: "none",
-            duration: 1,
-            stagger: 0.2,
-            scrollTrigger: { trigger: el, start, end, scrub: 0.5 },
-          },
-        );
+          // One scrubbed ScrollTrigger for the whole sentence; the stagger turns the scroll range
+          // into a reading wave (each word fades over roughly a third of the range).
+          gsap.fromTo(
+            split.words,
+            { opacity: baseOpacity },
+            {
+              opacity: 1,
+              ease: "none",
+              duration: 1,
+              stagger: 0.2,
+              scrollTrigger: { trigger: el, start, end, scrub: 0.5 },
+            },
+          );
+        }) as (Split: typeof SplitText) => void;
+        loadSplitText().then(setup, () => {
+          if (alive) gsap.set(el, { autoAlpha: 1 });
+        });
 
-        return () => split.revert();
+        return () => {
+          alive = false;
+          split?.revert();
+        };
       });
 
       return () => mm.revert();

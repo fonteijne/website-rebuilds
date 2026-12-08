@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cta, footer, nav, site } from "@/lib/content";
 import Logo from "@/components/ui/Logo";
 import Icon from "@/components/ui/Icon";
-import HomeLink from "@/components/ui/HomeLink";
+import HomeLink, { PageLink } from "@/components/ui/HomeLink";
 import DemoCtaLink from "@/components/ui/DemoCtaLink";
 
 export default function Footer() {
@@ -21,9 +21,10 @@ export default function Footer() {
               <DemoCtaLink href={cta.primary.href} className="btn btn-primary btn-sm">
                 {cta.primary.label}
               </DemoCtaLink>
-              <Link href={cta.contact.href} className="btn btn-ghost btn-sm">
+              {/* PageLink: no prefetch of /get-in-touch on /get-in-touch itself. */}
+              <PageLink href={cta.contact.href} className="btn btn-ghost btn-sm">
                 {cta.contact.label}
-              </Link>
+              </PageLink>
             </div>
           </div>
 
@@ -53,10 +54,10 @@ export default function Footer() {
                 </a>
               </li>
               <li>
-                <Link href={cta.contact.href} className="inline-flex items-center gap-2 transition-colors hover:text-white">
+                <PageLink href={cta.contact.href} className="inline-flex items-center gap-2 transition-colors hover:text-white">
                   <Icon name="mail" className="size-4 shrink-0" />
                   {cta.contact.label}
-                </Link>
+                </PageLink>
               </li>
               <li className="pt-2 text-sm leading-relaxed text-sand/55">
                 {site.company.legalName}
