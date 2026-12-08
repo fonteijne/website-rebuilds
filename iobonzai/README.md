@@ -28,15 +28,15 @@ npm run analyze    # bundle analysis (Next 16 no longer prints sizes after build
 
 - `lib/content.ts`: **all copy** (hero, sections, FAQ, form labels, footer, legal page titles). Components contain no copy.
 - `lib/images.ts`: static image imports for `next/image` (dimensions + blur placeholders). Source files in `images/`.
-- `lib/gsap.ts`: the only place where GSAP plugins are registered, plus the shared `MQ` media queries for `gsap.matchMedia()` and `useIdleGSAP` (sets up below-the-fold ScrollTriggers in an idle callback, so hydration stays short).
+- `lib/gsap.ts`: registers the shared GSAP plugins (ScrollTrigger, DrawSVG), plus the shared `MQ` media queries for `gsap.matchMedia()`, `useIdleGSAP` (sets up below-the-fold ScrollTriggers in an idle callback, so hydration stays short) and `isDeepTarget()` (entrance animations skip the section a deep link or hash navigation points to). SplitText is home-only, so `SplitHeading` and `ScrollWords` register it themselves and it stays out of the chunk the other routes load.
 - `lib/inview.ts`: `observeOnce`, the IntersectionObserver used for one-shot reveals (Reveal, SplitHeading, CountUp, DrawIcons) instead of a ScrollTrigger per element.
 - `lib/seo.ts`: `BASE_URL`, the `INDEXABLE` switch and `OG_IMAGE` (routes that set their own `openGraph` must repeat it).
 - `lib/mail.ts`: Resend REST call used by the form routes.
-- `components/providers/SmoothScroll.tsx`: Lenis driven by `gsap.ticker`, synced with ScrollTrigger; not started under `prefers-reduced-motion`; touch stays native.
+- `components/providers/SmoothScroll.tsx`: Lenis driven by `gsap.ticker`, synced with ScrollTrigger; not started under `prefers-reduced-motion`; touch stays native. After a client-side route change it moves focus to the hash target or `<main>`, and it copies Next's router state onto history entries made by native fragment links (so Back/Forward keep working).
 - `components/sections/*`: one server component per page section, in page order (see below).
 - `components/fx/*`: small client components with the motion (adapted React Bits patterns: Reveal/ScrollReveal, SplitText heading, CountUp, Magnet, SpotlightCard, ScrollVelocity-style band), each with a reduced-motion branch.
-- `components/ui/*`: Button, Icon (inline SVG set), Logo (one SVG `<symbol>` in the layout via `LogoSprite`, every logo is a `<use>`), SectionHeading, `brand()` (keeps "iO" lower-case in upper-case labels), HomeLink/DemoCtaLink (no self-prefetch of `/`; on `/demo` the demo CTAs scroll to the form).
-- `components/layout/*`: Header (sticky, always-visible demo CTA, accessible mobile menu with focus trap and Esc) and Footer.
+- `components/ui/*`: Button, Icon (inline SVG set), Logo (one SVG `<symbol>` in the layout via `LogoSprite`, every logo is a `<use>`), SectionHeading, `brand()` (keeps "iO" lower-case in upper-case labels), HomeLink/DemoCtaLink (on `/` section links are plain `#section` fragment links, so focus moves with the scroll and `/` never prefetches itself; on `/demo` the demo CTAs scroll to the form and don't prefetch `/demo`).
+- `components/layout/*`: Header (sticky, always-visible demo CTA, accessible mobile menu with focus trap and Esc; `inert` on the page behind it is set one frame after opening, to keep the tap responsive) and Footer.
 - `components/demo/*`: DemoForm and ContactForm on a shared `form-kit.tsx` (validation, honeypot, error summary announced to screen readers, result panel, phone fallback).
 - `app/api/demo`, `app/api/contact`: form endpoints (server-side validation, origin check, minimum fill time).
 
@@ -95,7 +95,8 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 - Motion uses only `transform`/`opacity` (plus DrawSVG), one ticker (GSAP drives Lenis), one-shot reveals on an IntersectionObserver (staggered per frame, like `ScrollTrigger.batch`), and ScrollTriggers created in an idle callback; scrubbed effects only on desktop.
 - `prefers-reduced-motion`: Lenis off, all content visible and static.
 - Without JavaScript all content stays visible (`.js` class gate on reveal styles). If JS loads but the app hasn't hydrated after 4 s, the gate is removed again, and deep links (`/#faq`) show their section without an entrance.
-- Landmarks, skip link, one `h1`, one `h2` per section, WAI-ARIA tabs, native `<details>` FAQ, focus trap + Esc in the mobile menu, form errors announced via `aria-live`.
+- Landmarks, skip link, one `h1`, one `h2` per section, WAI-ARIA tabs (named by `aria-label`, the tagline is the description), native `<details>` FAQ, focus trap + Esc in the mobile menu, form errors announced via `aria-live`, focus moved to the new content after a route change.
+- Auto-playing motion stops within 5 s (hero intro, floating orbs), WCAG 2.2.2.
 
 ## Open questions for iO (before go-live)
 
