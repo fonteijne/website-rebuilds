@@ -75,6 +75,8 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const switchTl = useRef<gsap.core.Animation | null>(null);
+  /** The entrance ran: a later matchMedia re-run (breakpoint crossing, rotation) must not hide it again. */
+  const enteredRef = useRef(false);
 
   /** `selected` drives aria-selected/tabindex at once; `shown` un-hides the panel after the exit tween. */
   const [selected, setSelected] = useState(0);
@@ -105,16 +107,15 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
         gsap.set(el, { autoAlpha: 1 });
         // Reduced motion, or a deep link (#platform): already on screen (globals.css, or the sync
         // effect above after a client navigation), no entrance.
-        if (reduce || !safe || isDeepTarget(el)) return;
+        if (reduce || !safe || isDeepTarget(el) || enteredRef.current) return;
         // Start state in CSS (globals.css, [data-tabs-armed]; opacity, not visibility: the tab
         // buttons stay focusable before they scroll into view) and a one-shot IntersectionObserver
         // instead of a ScrollTrigger: the setup measures nothing and parses no transform (a
         // from() + ScrollTrigger here was a 40+ ms idle task on a throttled phone).
         el.setAttribute(ARMED, "");
-        let entered = false;
         const enter = safe(() => {
-          if (entered) return;
-          entered = true;
+          if (enteredRef.current) return;
+          enteredRef.current = true;
           gsap.to(el.querySelectorAll("[data-tab-btn], [data-tab-stage]"), {
             opacity: 1,
             y: 0,

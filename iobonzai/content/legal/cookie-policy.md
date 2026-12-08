@@ -29,11 +29,11 @@ Since our website uses Google services, we refer to Google’s information page 
 ### I don’t want cookies
 
 - Internet Explorer: [https://support.microsoft.com/en-gb/help/17442/windows-internet-explorer-delete-manage-cookies](https://support.microsoft.com/en-gb/help/17442/windows-internet-explorer-delete-manage-cookies)
-- Microsoft Edge: [http://windows.microsoft.com/en-gb/windows-10/edge-privacy-faq](https://support.microsoft.com/en-gb/help/17442/windows-internet-explorer-delete-manage-cookies)
+- Microsoft Edge: [http://windows.microsoft.com/en-gb/windows-10/edge-privacy-faq](http://windows.microsoft.com/en-gb/windows-10/edge-privacy-faq)
 - Chrome: [https://support.google.com/chrome/answer/95647?co=GENIE.Platform%3DAndroid&hl=en&oco=0](https://support.google.com/chrome/answer/95647?co=GENIE.Platform%3DAndroid&hl=en&oco=0)
 - Firefox: [https://support.mozilla.org/en-US/kb/enable-and-disable-cookies-website-preferences](https://support.mozilla.org/en-US/kb/enable-and-disable-cookies-website-preferences)
-- Safari: [https://support.apple.com/nl-be/guide/safari/sfri11471/mac](https://support.mozilla.org/en-US/kb/enable-and-disable-cookies-website-preferences)
+- Safari: [https://support.apple.com/nl-be/guide/safari/sfri11471/mac](https://support.apple.com/nl-be/guide/safari/sfri11471/mac)
 
 ## I have a complaint
 
-If you havea complaint regarding our processing of your personal data, you can alwayscontact us at the following email address [info@iodigital.com](mailto:info@iodigital.com). If you are stillnot satisfied with our answer, then you are at liberty to file a complaint withthe competent data protection authority, the Belgian Data Protection Authority.For more information, go to [www.dataprotectionauthority.be](http://www.dataprotectionauthority.be).
+If you have a complaint regarding our processing of your personal data, you can always contact us at the following email address [info@iodigital.com](mailto:info@iodigital.com). If you are still not satisfied with our answer, then you are at liberty to file a complaint with the competent data protection authority, the Belgian Data Protection Authority. For more information, go to [www.dataprotectionauthority.be](http://www.dataprotectionauthority.be).

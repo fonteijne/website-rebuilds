@@ -261,7 +261,9 @@ function buildTimeline(q: Q, layout: Layout, wide: boolean, onUpdate: () => void
   // 5. (md+) Outcome points appear, their check marks draw in.
   if (wide) {
     tl.to(afterPoints, { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.08, ease: "power2.out", force3D: false }, 1.35);
-    tl.to(checks, { strokeDashoffset: "0px", duration: 0.4, stagger: 0.08, ease: "power1.out" }, 1.5);
+    // autoRound: false — a px end unit makes GSAP round to whole pixels, i.e. 1 → 0 in one jump in
+    // pathLength units.
+    tl.to(checks, { strokeDashoffset: "0px", autoRound: false, duration: 0.4, stagger: 0.08, ease: "power1.out" }, 1.5);
   }
 
   // The toggle indicator follows the whole playhead (linear), so it tracks the play and tweenTo alike.
@@ -309,7 +311,25 @@ export default function SiloDiagram({
   useGSAP(
     () => {
       targetRef.current = isDeepTarget(root.current);
-      if (targetRef.current) gsap.set("[data-stage]", { autoAlpha: 1 });
+      if (targetRef.current) {
+        gsap.set("[data-stage]", { autoAlpha: 1 });
+        return;
+      }
+      const stage = root.current?.querySelector("[data-stage]");
+      if (!stage || prefersReducedMotion()) return;
+      // Landed in or below the diagram (reload, Back, /#platform): show the server picture (the
+      // finished state) right after mount and never replay it; the lazy build then lands on
+      // progress(1). One report only, so a stage that starts below the viewport keeps its
+      // play-once entrance. (The idle-time observers came up to ~1 s later on a slow phone, so the
+      // stage stayed blank in view and then replayed from the start.)
+      const io = new IntersectionObserver(([e]) => {
+        io.disconnect();
+        if (!e.isIntersecting && !isAbove(e)) return;
+        playedRef.current = true;
+        gsap.set(stage, { autoAlpha: 1 });
+      });
+      io.observe(stage);
+      return () => io.disconnect();
     },
     { scope: root },
   );
@@ -322,8 +342,12 @@ export default function SiloDiagram({
       const stage = q("[data-stage]")[0];
       if (!stage) return;
 
-      /** Mirror the 50% point into React state (aria-pressed, legend). Fires on a crossing only. */
+      /**
+       * Mirror the 50% point into React state (aria-pressed, legend). Fires on a crossing only.
+       * Not while a user choice drives the playhead: show() sets the state at the click.
+       */
       const sync = (progress: number) => {
+        if (choiceRef.current !== null) return;
         const isAfter = progress >= 0.5;
         if (isAfter === afterRef.current) return;
         afterRef.current = isAfter;
@@ -394,10 +418,13 @@ export default function SiloDiagram({
         // The server HTML already is the finished picture: build only when the toggle is used.
         // Shown inline too, so it stays visible if the motion preference changes later.
         gsap.set(stage, { autoAlpha: 1 });
+        // A toggle click before this idle setup ran (deep link, reduced motion) had nothing to
+        // build yet: apply it now (setup() lands on the chosen state).
+        if (choiceRef.current !== null) build();
       } else {
         // Off the scroll path: 2.5 viewports ahead, build in an idle period. Within 20% of the
         // viewport (a fling outran the idle callback), build now. Above the viewport (opened below
-        // the diagram): nothing to see yet, so idle as well.
+        // the diagram): already shown as the finished picture at mount (see above), so idle as well.
         stopAhead = watchOnce(stage, BUILD_AHEAD, buildSoon);
         stopNow = watchOnce(stage, BUILD_NOW, (entry) => (isAbove(entry) ? buildSoon() : build()));
       }
@@ -416,6 +443,9 @@ export default function SiloDiagram({
     // Toggled before the timeline exists (lazy build, reduced motion, deep link): build it first, then animate.
     if (!tlRef.current) buildRef.current?.();
     choiceRef.current = target;
+    // aria-pressed and the legend follow the click at once (sync() ignores the playhead from now on).
+    afterRef.current = target === 1;
+    setAfter(target === 1);
     // Stop the scroll driver for this session, but keep the timeline where it is.
     playRef.current?.();
     playRef.current = null;

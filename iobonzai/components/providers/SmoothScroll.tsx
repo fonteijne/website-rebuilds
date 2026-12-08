@@ -56,7 +56,7 @@ export function followFragment(url: URL, lenis: Lenis | null) {
  *   ring around the section. Marked with data-route-focus + an inline outline: none, removed in the
  *   same cleanup. Controls inside keep their :focus-visible ring.
  */
-function focusNewContent(target: HTMLElement | null) {
+export function focusNewContent(target: HTMLElement | null) {
   const el = target ?? document.getElementById("main");
   if (!el) return;
   if (el.tabIndex < 0) {

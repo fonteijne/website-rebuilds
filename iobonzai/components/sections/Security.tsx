@@ -95,7 +95,10 @@ export default function Security() {
             aria-hidden
             className="glow-cobalt pointer-events-none absolute -right-40 -top-52 -z-10 size-[28rem] opacity-30"
           />
-          <DrawIcons as="ul" className="grid gap-x-9 gap-y-10 sm:grid-cols-2 sm:gap-y-12">
+          {/* Column-first from sm (grid-flow-col, 3 rows): the two linked points and "Full visibility"
+              fill column 1, the three claims column 2, so no claim sits under a DPA link. DOM and
+              phone order stay as in content. */}
+          <DrawIcons as="ul" className="grid gap-x-9 gap-y-10 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-3 sm:gap-y-12">
             {security.points.map((point) => (
               <li key={point.title} data-draw-item>
                 <span

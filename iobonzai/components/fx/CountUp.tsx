@@ -26,8 +26,9 @@ type Props = {
  *   Een stat die (nog) niet in beeld is gescrold of een deeplink (/#problem, isDeepTarget) toont
  *   dus nooit "0%". De terugzet gebeurt in hetzelfde frame als de start van de Reveal van het eigen
  *   [data-reveal-item] (de kaart staat dan nog op opacity 0), dus de eindwaarde springt nooit
- *   zichtbaar naar 0. Met `delay` begint de telling pas daarna (Problem: na de Reveal), zodat de
- *   tekstwrites per frame niet in dezelfde frames vallen als de fade-in van de kaarten;
+ *   zichtbaar naar 0. Met `delay` begint de telling pas daarna (Problem: als de kaart grotendeels is ingefade),
+ *   zodat de tekstwrites per frame niet met de hele fade-in samenvallen. Krijgt de kaart eerder
+ *   focus (Tab naar de bronlink), dan blijft de eindwaarde staan;
  * - performance (gsap-performance): alleen een DOM-write als het afgeronde getal verandert (de
  *   tekstnode krijgt nieuwe data, er komt geen nieuwe node), en de teller ligt absoluut over de
  *   onzichtbare kopie (die de breedte bepaalt) met `contain: size layout`, in een inline-block en
@@ -86,7 +87,15 @@ export default function CountUp({
         gsap.to(obj, { v: to, duration, delay, ease: "expo.out", onUpdate: render });
       });
       const trigger = el.closest("[data-reveal-item]") ?? el;
-      return observeOnce([trigger], () => count());
+      const stop = observeOnce([trigger], () => count());
+      // Keyboard focus inside the card before it scrolled in (Tab to the source link): Reveal shows
+      // the card at once, so keep the server value instead of resetting a visible number to 0.
+      const keep = () => stop();
+      trigger.addEventListener("focusin", keep, { once: true });
+      return () => {
+        stop();
+        trigger.removeEventListener("focusin", keep);
+      };
     },
     { scope: ref },
   );
@@ -98,8 +107,10 @@ export default function CountUp({
         {final}
       </span>
       {/* Out of flow over the invisible copy (same box as the former grid cell) + size/layout
-          containment: a relayout boundary, so the per-frame text changes stay inside this box. */}
-      <span ref={ref} aria-hidden="true" className="absolute inset-0 text-right [contain:size_layout]">
+          containment: a relayout boundary, so the per-frame text changes stay inside this box.
+          Left-aligned: the growing text keeps its start point (right-aligned, each extra digit
+          counted as a layout shift). The final text fills the box exactly either way. */}
+      <span ref={ref} aria-hidden="true" className="absolute inset-0 text-left [contain:size_layout]">
         {final}
       </span>
     </span>

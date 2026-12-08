@@ -404,20 +404,22 @@
 }
 /*
  * DrawIcons (security): start state while armed (DrawIcons sets data-draw-armed at idle, with
- * motion and without a deep link, and gives the strokes pathLength="1"). Items wait faded down,
+ * motion and without a deep link, and gives the strokes pathLength="1" plus data-draw-line, the
+ * hook for this rule: Chromium does not restyle on a late camelCase `pathLength`). Items wait faded down,
  * strokes undrawn and transparent (a round cap shows a dot at length 0); GSAP tweens to the end.
+ * Items that finished drawing get data-drawn and are never hidden again (matchMedia re-runs).
  */
-[data-draw-armed] [data-draw-item] {
+[data-draw-armed] [data-draw-item]:not([data-drawn]) {
   opacity: 0;
   transform: translateY(22px);
 }
-[data-draw-armed] [data-draw-item] [pathLength] {
+[data-draw-armed] [data-draw-item]:not([data-drawn]) [data-draw-line] {
   opacity: 0;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
 }
 @media (max-width: 639px) {
-  [data-draw-armed] [data-draw-item] {
+  [data-draw-armed] [data-draw-item]:not([data-drawn]) {
     transform: translateY(14px);
   }
 }

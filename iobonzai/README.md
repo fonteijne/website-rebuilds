@@ -20,7 +20,7 @@ npm run analyze    # bundle analysis (Next 16 no longer prints sizes after build
 | `/` | Sales page (all sections below) with an inline demo form at the bottom |
 | `/demo` | Demo booking page (form + "what to expect" + client logos) |
 | `/get-in-touch` | Contact form |
-| `/privacy-policy`, `/terms-conditions`, `/cookie-policy`, `/bonzai-data-processing` | Legal pages, text copied verbatim from the live site (`content/legal/*.md`) |
+| `/privacy-policy`, `/terms-conditions`, `/cookie-policy`, `/bonzai-data-processing` | Legal pages, text copied verbatim from the live site (`content/legal/*.md`). Two editorial fixes in the cookie policy, also wrong on the live site (tell iO): the Edge and Safari links pointed to the Internet Explorer and Firefox help pages (now to the URLs they show), and five missing spaces in "I have a complaint". |
 
 `/book-a-demo` (the live site's og:url for the demo and contact pages) redirects permanently to `/demo`. Old anchors keep working: `#bonzai-chat`, `#geo-tracker`, `#cms-intigration` (sic, the live site's spelling) and friends.
 

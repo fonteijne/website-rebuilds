@@ -14,6 +14,7 @@ type Props = {
 const SHAPES = ["path", "circle", "rect", "line", "polyline", "polygon", "ellipse"].map((s) => `svg ${s}`).join(", ");
 /** On the root while the entrance is armed: globals.css then holds items and strokes in the start state. */
 const ARMED = "data-draw-armed";
+const DRAWN = "data-drawn";
 
 type Parts = { strokes: SVGElement[]; accents: SVGElement[]; dots: SVGElement[] };
 
@@ -64,11 +65,17 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
       mm.add({ motion: MQ.motion, reduce: MQ.reduce, small: MQ.small }, (context, contextSafe) => {
         const { reduce, small } = context.conditions as { motion: boolean; reduce: boolean; small: boolean };
         gsap.set(root, { opacity: 1 });
-        if (reduce || !items.length || !contextSafe || targetRef.current) return;
+        // Items that already drew carry data-drawn (kept across re-runs): a matchMedia re-run after
+        // a breakpoint crossing or a rotation re-arms only the ones still waiting, so nothing that
+        // was on screen is hidden again until it scrolls back into view.
+        const pending = items.filter((item) => !item.hasAttribute(DRAWN));
+        if (reduce || !pending.length || !contextSafe || targetRef.current) return;
 
         const parts = new Map<Element, Parts>();
-        items.forEach((item) => {
-          const shapes = Array.from(item.querySelectorAll<SVGElement>(SHAPES));
+        pending.forEach((item) => {
+          // Icon shapes only: the arrow of a link inside the item (Security: the DPA links) is text, not
+          // part of the drawing, and shows with the link.
+          const shapes = Array.from(item.querySelectorAll<SVGElement>(SHAPES)).filter((s) => !s.closest("a"));
           const lines = shapes.filter((s) => s.getAttribute("stroke") !== "none");
           parts.set(item, {
             strokes: lines.filter((s) => !s.hasAttribute("data-draw")),
@@ -81,14 +88,19 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
         // Arm the CSS start state: opacity (not visibility), so items stay in the screen-reader
         // browse order before they draw. The dots sit in the hidden item until it enters; their
         // start state is set when it does (not at idle: that measured every dot, getBBox).
-        lines.forEach((s) => s.setAttribute("pathLength", "1"));
+        // The CSS start state keys on a lowercase data attribute: Chromium doesn't re-run style for a
+        // selector on the camelCase SVG attribute `pathLength` set after the first style pass.
+        lines.forEach((s) => {
+          s.setAttribute("pathLength", "1");
+          s.setAttribute("data-draw-line", "");
+        });
         root.setAttribute(ARMED, "");
 
         const draw = contextSafe((batch: Element[]) => {
           batch.forEach((item, i) => {
             const p = parts.get(item);
             if (!p) return;
-            const tl = gsap.timeline({ delay: i * 0.12 });
+            const tl = gsap.timeline({ delay: i * 0.12, onComplete: () => item.setAttribute(DRAWN, "") });
             tl.to(item, { opacity: 1, y: 0, duration: small ? 0.7 : 0.85, ease: "power3.out" }, 0);
             if (p.dots.length) {
               // One set for all dots (reads them all, then writes): a staggered fromTo reads and
@@ -99,7 +111,8 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
             if (p.strokes.length) {
               tl.set(p.strokes, { opacity: 1, stagger: 0.14 }, 0.2).to(
                 p.strokes,
-                { strokeDashoffset: 0, duration: 1, ease: "power2.inOut", stagger: 0.14 },
+                // autoRound: false: the end unit resolves to px and GSAP would round 1px → 0px in one jump.
+                { strokeDashoffset: 0, autoRound: false, duration: 1, ease: "power2.inOut", stagger: 0.14 },
                 "<",
               );
             }
@@ -107,7 +120,7 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
               const at = p.strokes.length ? ">-0.25" : 0.3;
               tl.set(p.accents, { opacity: 1, stagger: 0.1 }, at).to(
                 p.accents,
-                { strokeDashoffset: 0, duration: 0.6, ease: "power2.out", stagger: 0.1 },
+                { strokeDashoffset: 0, autoRound: false, duration: 0.6, ease: "power2.out", stagger: 0.1 },
                 "<",
               );
             }
@@ -115,11 +128,14 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
         }) as (batch: Element[]) => void;
 
         // IntersectionObserver instead of ScrollTrigger.batch: no forced layout per item on mount.
-        const stop = observeOnce(items, draw, "0px 0px -12% 0px");
+        const stop = observeOnce(pending, draw, "0px 0px -12% 0px");
         return () => {
           stop();
           root.removeAttribute(ARMED);
-          lines.forEach((s) => s.removeAttribute("pathLength"));
+          lines.forEach((s) => {
+            s.removeAttribute("pathLength");
+            s.removeAttribute("data-draw-line");
+          });
         };
       });
 

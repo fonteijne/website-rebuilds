@@ -391,7 +391,8 @@ export const security = {
    * The DPA links sit on the two points the DPA backs (Art. 28 GDPR; Annex 2 sub-processors and
    * locations), first in the grid. ISO 27001 "certified", "never used to train" and the EU AI Act keep
    * the live-site wording but come later and never directly under a DPA link (README open questions
-   * 3, 5 and 7). Grid order (2 columns from sm): GDPR · EU / visibility · ISO / training · AI Act.
+   * 3, 5 and 7). From sm the grid fills column by column: GDPR, EU-hosted, Full visibility in the
+   * left column; ISO, training, AI Act in the right one.
    */
   points: [
     {

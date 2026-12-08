@@ -13,9 +13,13 @@ import { a11y, problem } from "@/lib/content";
 const NUMBER_GRADIENT =
   "[&>span:last-child]:bg-[linear-gradient(to_right,#fff,var(--color-blush))] [&>span:last-child]:bg-clip-text [&>span:last-child]:text-transparent";
 
-/** Stats Reveal: stagger per card, and the Reveal duration on sm+ (1 s; phones 0.75 s). */
+/**
+ * Stats Reveal stagger per card, and when each count starts after its card entered: 0.4 s, where
+ * Reveal's power3.out fade (1 s; phones 0.75 s) is at ~80-95% opacity. Waiting for the whole fade
+ * left a fully visible "0%" on each card for 0.5-0.8 s.
+ */
 const STAT_STAGGER = 0.1;
-const STAT_REVEAL = 1;
+const STAT_COUNT_AT = 0.4;
 
 /**
  * Split off the last word so the external-link arrow never wraps onto a line of its own. The space
@@ -29,8 +33,8 @@ const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
  * Problem (PAS, research-cro.md §3.5): recognition first, then proof, then the before/after.
  * - Lead = the two problem sentences from the live site.
  * - Three cited third-party stats (CountUp: final value in the server HTML, no CLS). Each count
- *   starts once its card's Reveal (1 s, 0.1 s stagger) is done, so the per-frame number writes
- *   don't share frames with the fade-in. The sources are external links, so they open in a new
+ *   starts once its card is mostly faded in (STAT_COUNT_AT), so the per-frame number writes share
+ *   only the tail of the fade-in. The sources are external links, so they open in a new
  *   tab with noopener/noreferrer.
  * - SiloDiagram (client island) shows "From AI silos to one AI layer"; its meaning is also
  *   given as visible text lists inside the diagram card. The card itself has no entrance (see below).
@@ -60,7 +64,7 @@ export default function Problem() {
             <li key={stat.label} data-reveal-item className="card relative flex flex-col overflow-hidden p-6 sm:p-7 lg:p-8">
               <div aria-hidden className="glow-cobalt pointer-events-none absolute -right-24 -top-28 size-64 opacity-35" />
               <p className="text-display relative leading-none max-md:text-[3.5rem]">
-                <CountUp to={stat.value} suffix={stat.suffix} delay={STAT_REVEAL + i * STAT_STAGGER} className={NUMBER_GRADIENT} />
+                <CountUp to={stat.value} suffix={stat.suffix} delay={STAT_COUNT_AT + i * STAT_STAGGER} className={NUMBER_GRADIENT} />
               </p>
               <p className="text-lead relative mt-5 text-pretty text-sand/85">{stat.label}</p>
               <div className="relative mt-auto pt-6">

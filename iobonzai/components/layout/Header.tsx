@@ -188,6 +188,15 @@ export default function Header() {
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
+  // Browser Back/Forward (or the Android back gesture) while the menu is open: release the page in
+  // the popstate itself, before Next renders the restored route and SmoothScroll moves focus into
+  // <main> (which would still be aria-hidden), and so the old menu doesn't stay over the new page.
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("popstate", close);
+    return () => window.removeEventListener("popstate", close);
+  }, [open, close]);
+
   // Close the menu when the viewport grows past the mobile breakpoint.
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");

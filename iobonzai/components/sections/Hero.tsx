@@ -14,17 +14,18 @@ import Reassurance from "@/components/ui/Reassurance";
  *   gets the CSS `.hero-line` keyframe (never GSAP) so the LCP is not held back by hydration.
  * - The bonsai visual is the brand image of iobonzai.com; it is the only `preload` image.
  * - HeroMock (client) recreates the real Bonzai Chat UI and animates once.
- * - Short laptop viewports (1366x657, 1280x649 inside a browser): less top padding so the CTAs
- *   stay above the fold. A second tier for max-height 600px (1280x720 screens give a ~1280x577
- *   browser viewport, 1024x600 netbooks/tablets): less padding, tighter gaps and a slightly smaller
- *   H1. The ranges don't overlap, so the result doesn't depend on the CSS order of the variants.
+ * - Short laptop viewports (661-720 px tall inside a browser): less top padding so the CTAs stay
+ *   above the fold. A second tier up to 660 px (1366x768 with taskbar + bookmarks bar ≈ 1366x617,
+ *   1280x649, 1280x720 screens ≈ 1280x577, 1024x600 netbooks/tablets): less padding, tighter gaps
+ *   and a slightly smaller H1; the primary CTA then ends at 557-583 px. The ranges don't overlap,
+ *   so the result doesn't depend on the CSS order of the variants.
  */
 export default function Hero() {
   return (
     <section
       id="top"
       aria-labelledby="hero-title"
-      className="relative overflow-hidden pt-28 sm:pt-32 lg:pt-36 lg:[@media(min-height:601px)_and_(max-height:720px)]:pt-28 lg:[@media(max-height:600px)]:pt-24"
+      className="relative overflow-hidden pt-28 sm:pt-32 lg:pt-36 lg:[@media(min-height:661px)_and_(max-height:720px)]:pt-28 lg:[@media(max-height:660px)]:pt-24"
     >
       {/* Atmosphere: faint grid + cobalt glow (radial gradients, no blur filters). */}
       <div aria-hidden className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-[52rem] opacity-60" />
@@ -35,7 +36,7 @@ export default function Hero() {
 
       <div className="container-x relative grid items-center gap-14 pb-16 sm:pb-20 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10 lg:pb-28">
         <div className="relative z-10 max-w-2xl">
-          <p className="chip hero-fade mb-7 text-[0.8rem] text-sand/85 lg:[@media(max-height:600px)]:mb-5">
+          <p className="chip hero-fade mb-7 text-[0.8rem] text-sand/85 lg:[@media(max-height:660px)]:mb-5">
             <span aria-hidden className="size-1.5 rounded-full bg-cyan shadow-[0_0_0_4px_rgb(143_224_255/0.15)]" />
             {hero.eyebrow}
           </p>
@@ -44,7 +45,7 @@ export default function Hero() {
               where it also keeps the CTAs above the fold on laptops. */}
           <h1
             id="hero-title"
-            className="text-display text-balance max-[23.5rem]:text-[clamp(2rem,10.6vw,2.6rem)] lg:text-[clamp(3.4rem,0.6rem+4.4vw,4.75rem)] lg:[@media(max-height:600px)]:text-[clamp(3rem,0.6rem+3.9vw,4.25rem)]"
+            className="text-display text-balance max-[23.5rem]:text-[clamp(2rem,10.6vw,2.6rem)] lg:text-[clamp(3.4rem,0.6rem+4.4vw,4.75rem)] lg:[@media(max-height:660px)]:text-[clamp(3rem,0.6rem+3.9vw,4.25rem)]"
           >
             {hero.titleLines.map((line) => (
               <span key={line} className="hero-line text-gradient">
@@ -53,9 +54,9 @@ export default function Hero() {
             ))}
           </h1>
 
-          <p className="text-lead hero-fade mt-7 max-w-xl text-pretty text-sand/80 lg:[@media(max-height:600px)]:mt-5">{hero.lead}</p>
+          <p className="text-lead hero-fade mt-7 max-w-xl text-pretty text-sand/80 lg:[@media(max-height:660px)]:mt-5">{hero.lead}</p>
 
-          <div className="hero-fade mt-9 flex flex-col gap-3 sm:flex-row sm:items-center lg:[@media(max-height:600px)]:mt-6">
+          <div className="hero-fade mt-9 flex flex-col gap-3 sm:flex-row sm:items-center lg:[@media(max-height:660px)]:mt-6">
             <Magnet className="w-full sm:w-auto">
               <Link href={hero.primary.href} className="btn btn-primary w-full sm:w-auto">
                 <span>{hero.primary.label}</span>
