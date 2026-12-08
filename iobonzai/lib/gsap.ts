@@ -31,6 +31,27 @@ export const prefersReducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia(MQ.reduce).matches;
 
 /**
+ * True when `el` is (inside) the section the URL hash points to. `:target` only matches after a
+ * real fragment navigation; Next.js client navigations (pushState) never set it, so also compare
+ * with location.hash. Entrance animations skip themselves for deep-link targets, so the visitor
+ * lands on visible content instead of watching it fade in.
+ */
+export function isDeepTarget(el: Element | null): boolean {
+  if (!el || typeof window === "undefined") return false;
+  if (el.closest(":target") || el.querySelector(":target")) return true;
+  const hash = window.location.hash.slice(1);
+  if (!hash) return false;
+  let id = hash;
+  try {
+    id = decodeURIComponent(hash);
+  } catch {
+    /* malformed escape: use the raw hash */
+  }
+  const target = document.getElementById(id);
+  return !!target && (target === el || target.contains(el) || el.contains(target));
+}
+
+/**
  * Run `fn` when the main thread is idle (max `timeout` ms later). Returns a cancel function.
  * Safari has no requestIdleCallback: a short timeout keeps the work out of the hydration task.
  */

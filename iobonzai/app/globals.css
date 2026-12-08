@@ -65,6 +65,13 @@
   html {
     scroll-padding-top: 88px;
   }
+  /*
+   * Open mobile menu: lock the page behind it. With motion Lenis also adds .lenis-stopped; under
+   * reduced motion there is no Lenis, so this rule is the lock (Header toggles data-menu-open).
+   */
+  html[data-menu-open] {
+    overflow: clip;
+  }
   /* iOS zooms into inputs below 16px. */
   input,
   select,

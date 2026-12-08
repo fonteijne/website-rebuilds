@@ -82,8 +82,11 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 
 ## Vercel
 
+- Project: `iobonzai` (team `kers`), Git-connected to this repo; every push to the branch makes a preview deployment
 - Project root directory: `iobonzai`
 - Framework preset: Next.js (build `next build`, output handled by Vercel)
+- Function region: `fra1` (Frankfurt), so form submissions are handled in the EU; all pages are static and served from the edge
+- Production URL: <https://iobonzai.vercel.app> (until a custom domain is added)
 - Env vars: see the table above
 
 ## Performance and accessibility
@@ -98,11 +101,11 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 
 1. Real metrics, testimonials (name, role, company, photo, permission) and at least one case study. The page has none on purpose until they exist.
 2. Permission to show the client logos (Port of Antwerp, Essent, Miele, Sibelga, BIV, Plopsa).
-3. ISO 27001: certificate holder and scope (does it cover the Bonzai platform?).
+3. ISO 27001: certificate holder and scope (does it cover the Bonzai platform?). The DPA only says processes are "in accordance with" / "in line with" ISO 27001; the live site says "certified". Until confirmed, the FAQ doesn't put these claims next to the DPA link. **Go-live blocker** together with 5 and 7.
 4. Hosting: the DPA (Annex 2) names Azure OpenAI, AWS Bedrock and Google Cloud in the EU, Ireland and Luxembourg; the FAQ now says so and links to it. Still open: which provider/region per customer, and retention.
-5. "Never used to train models": the mechanism per model provider.
+5. "Never used to train models": the mechanism per model provider. No legal page says this yet; the terms ("Tools" and "Intellectual Property") refer to "this document" on ownership, training and commercial use of the underlying tools, but that document isn't published. Please share or link it.
 6. Model list: the copy names ChatGPT, Gemini and Claude; the logos also show Mistral and DeepSeek. Which are offered?
-7. EU AI Act wording (legal sign-off).
+7. EU AI Act wording (legal sign-off): the live site says "aligned with the EU AI Act", while the terms say iO gives no warranties on AI Act compliance.
 8. Pricing that can be published (even as a model).
 9. Demo operations: calendar/scheduling tool, CRM routing (HubSpot), response-time promise, a sales email address.
 10. A product tour video or click-through and a security overview PDF for the secondary CTA.
