@@ -91,15 +91,18 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 
 ## Performance and accessibility
 
-**Measured** on the local production build (`next build && next start`), Lighthouse 13 mobile (simulated throttling), December 2026:
+**Measured** on the local production build (`next build && next start`), Lighthouse 13 mobile (simulated throttling), December 2026. Scores swing ±5 points with machine load, so these are ranges over repeated runs:
 
 | Route | Performance | FCP / LCP | TBT | CLS | Accessibility · Best practices |
 | --- | --- | --- | --- | --- | --- |
-| `/` (5 runs) | 93-96, median 95 | 1.1-1.2 s | 210-320 ms | 0 | 100 · 100 |
-| `/demo` (3 runs) | 93-98 | 0.9 s | 180-300 ms | 0 | 100 · 100 |
+| `/` | median 91-95 (86-98 over 25 runs) | 1.1-1.2 s | 160-430 ms | 0 | 100 · 100 |
+| `/demo` | median 93-96 (89-98) | 0.9 s | 180-300 ms | 0 | 100 · 100 |
+| `/get-in-touch` | 96-98 | 0.9 s | ~170 ms | 0 | 100 · 100 |
 | `/privacy-policy` | 99 | 0.9 s | 110 ms | 0 | 100 · 100 |
 
-SEO scores ~69 only because of the deliberate `noindex` (see above). Interactions measured at 4x CPU on a 390 px phone stay under 200 ms INP (menu open/close/link tap, platform tabs, FAQ, form). Verify again on the Vercel production URL after go-live.
+SEO scores ~69 only because of the deliberate `noindex` (see above). The LCP element on a warm cache is the header CTA; on the very first request after a deploy the hero image can be the LCP (~2.6 s) while the image optimizer cache is still cold.
+
+Interactions (worst Event Timing per interaction, 390 px phone, 4x CPU, medians): menu open 96 ms, close 88 ms, Esc 80 ms, menu link 104 ms, platform tab 88 ms, FAQ 72 ms, silo toggle 80 ms, form pill 72 ms, submitting the demo form with errors 136-176 ms (the tightest one). Scrolling at 4x CPU: ~6% long frames page-wide on a phone (0% with reduced motion); on desktop with Lenis about 16%, mostly compositing and the smooth-scroll frame itself, spread over every section. Verify again on the Vercel production URL after go-live.
 
 **Motion**
 - Hero H1 animates with CSS only (not blocked by JS) and the hero image is the only preloaded image; everything else is lazy.
@@ -108,6 +111,7 @@ SEO scores ~69 only because of the deliberate `noindex` (see above). Interaction
 - The stats count up only after their card has faded in; the counter is its own relayout boundary, so a frame of counting relayouts 2-6 elements instead of the whole page.
 - Security icons (`DrawIcons`) and the check marks draw with `pathLength="1"` + `stroke-dashoffset` instead of measuring paths.
 - Platform tabs park inactive panels with CSS and refresh ScrollTrigger only after the switch.
+- Entrances that already ran (security icons, platform tabs, the silo diagram) are never hidden again when a breakpoint or orientation change re-runs `gsap.matchMedia()`.
 - Auto-playing motion stops within 5 s (hero intro, floating orbs), WCAG 2.2.2.
 
 **Reduced motion and no JS**
