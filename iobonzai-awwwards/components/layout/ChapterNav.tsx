@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { gsap, useGSAP, motionAllowed, EASE, DUR } from "@/lib/gsap";
+import { useGsapRunner, motionAllowed, EASE, DUR } from "@/lib/motion";
 import { chapters, ui } from "@/lib/content";
 import { brand } from "@/components/ui/BrandText";
 import HomeLink from "@/components/ui/HomeLink";
@@ -27,12 +27,15 @@ function setBranded(el: HTMLElement, text: string) {
  * "Contents" disclosure + running head (SPEC §3.3). Only on "/" and only from 1024 px (CSS);
  * renders nothing on other routes. gsap-skills: gsap-react (useGSAP + scope, contextSafe).
  *
- * - Button: aria-expanded / aria-controls="chapter-list", accessible name ui.contents. It shows
- *   CONTENTS plus the running head (aria-hidden, not a live region) and a chevron.
- * - Running head: one IntersectionObserver (rootMargin -45% 0 -50% 0) on section[data-chapter].
- *   On change the old label goes yPercent 0 → -100 and the new one 100 → 0 (0.3 s expo.out);
- *   instant without motion. Above chapter 01 only "Contents" shows. No React state per change:
- *   the label text, aria-current and the tween are DOM writes.
+ * - Button: aria-expanded / aria-controls="chapter-list". Its accessible name comes from its
+ *   content, i.e. ui.contents ("Contents"; Chrome exposes it uppercased by the .label style, like
+ *   every other .label text): the running head and the chevron are aria-hidden. No aria-label, so
+ *   the name never differs from the visible label (axe label-content-name-mismatch).
+ * - Running head: one IntersectionObserver (rootMargin -45% 0 -50% 0) on section[data-chapter],
+ *   plus a trailing 150 ms recompute after scrolling for instant jumps that never cross the band.
+ *   Both recompute from geometry. On change the old label goes yPercent 0 → -100 and the new one
+ *   100 → 0 (0.3 s expo.out); instant without motion. Above chapter 01 only "Contents" shows. No
+ *   React state per change: the label text, aria-current and the tween are DOM writes.
  * - Panel <nav id="chapter-list" aria-label={ui.nav.chapters}>: an <ol> of the 11 chapters
  *   (HomeLink "/#id", plain fragment links on "/"); the active one has aria-current="location".
  *   Esc or an outside click closes it (focus back to the button unless the click focused something
@@ -53,36 +56,46 @@ function ChapterNavInner() {
   const slotB = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
 
-  const { contextSafe } = useGSAP({ scope: rootRef });
+  const runGsap = useGsapRunner(rootRef);
 
   // Running head + aria-current from one IntersectionObserver.
   useEffect(() => {
     const sections = Array.from(document.querySelectorAll<HTMLElement>("section[data-chapter]"));
     if (!sections.length) return;
-    const visible = new Set<HTMLElement>();
     let current: string | null = null;
     let front = slotA.current;
     let back = slotB.current;
-    // GSAP owns the slots' transforms (yPercent only; an inline CSS transform would be read as y px).
-    contextSafe(() => gsap.set(back, { yPercent: 100 }))();
+    // GSAP owns the slots' transforms once it has loaded (yPercent only; an inline CSS transform it
+    // finds first is read as y px, hence the y: 0 below). Before that (lib/motion loads GSAP after
+    // `load` + idle) the slots are placed with a plain inline transform, without animation.
+    const place = (el: HTMLElement | null, percent: number) => {
+      if (el) el.style.transform = `translateY(${percent}%)`;
+    };
+    if (!runGsap((gsap) => gsap.set(back, { yPercent: 100 }))) place(back, 100);
 
-    const swap = contextSafe((text: string) => {
+    const swap = (text: string) => {
       if (!front || !back) return;
       const incoming = back;
       const outgoing = front;
       setBranded(incoming, text);
       front = incoming;
       back = outgoing;
-      gsap.killTweensOf([incoming, outgoing]);
-      gsap.set([incoming, outgoing], { y: 0 });
-      if (!motionAllowed()) {
-        gsap.set(incoming, { yPercent: 0 });
-        gsap.set(outgoing, { yPercent: -100 });
-        return;
+      const ran = runGsap((gsap) => {
+        gsap.killTweensOf([incoming, outgoing]);
+        gsap.set([incoming, outgoing], { y: 0 });
+        if (!motionAllowed()) {
+          gsap.set(incoming, { yPercent: 0 });
+          gsap.set(outgoing, { yPercent: -100 });
+          return;
+        }
+        gsap.fromTo(outgoing, { yPercent: 0 }, { yPercent: -100, duration: DUR.ui, ease: EASE.out });
+        gsap.fromTo(incoming, { yPercent: 100 }, { yPercent: 0, duration: DUR.ui, ease: EASE.out });
+      });
+      if (!ran) {
+        place(incoming, 0);
+        place(outgoing, -100);
       }
-      gsap.fromTo(outgoing, { yPercent: 0 }, { yPercent: -100, duration: DUR.ui, ease: EASE.out });
-      gsap.fromTo(incoming, { yPercent: 100 }, { yPercent: 0, duration: DUR.ui, ease: EASE.out });
-    }) as (text: string) => void;
+    };
 
     const setActive = (id: string | null) => {
       if (id === current) return;
@@ -95,28 +108,36 @@ function ChapterNavInner() {
       swap(chapter ? label(chapter) : "");
     };
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((e) => {
-          const el = e.target as HTMLElement;
-          if (e.isIntersecting) visible.add(el);
-          else visible.delete(el);
-        });
-        const inBand = sections.filter((s) => visible.has(s));
-        if (inBand.length) {
-          setActive(inBand[inBand.length - 1].id);
-          return;
-        }
-        // Nothing in the band: above chapter 01 → no running head; otherwise keep the last one
-        // (the band is over an interlude or the footer).
-        const first = sections[0].getBoundingClientRect().top;
-        if (first > window.innerHeight * 0.5) setActive(null);
-      },
-      { rootMargin: "-45% 0px -50% 0px" },
-    );
+    // The active chapter from geometry: the last section whose top is above the band's bottom
+    // (50 % of the viewport), or none above chapter 01. Over an interlude or the footer that is the
+    // chapter before it. Section tops only (no state kept between calls), so a jump that starts and
+    // ends with no chapter in the band (End from the cover, the top from the footer) still lands.
+    const recompute = () => {
+      const mid = window.innerHeight * 0.5;
+      let id: string | null = null;
+      for (const s of sections) {
+        if (s.getBoundingClientRect().top >= mid) break;
+        id = s.id;
+      }
+      setActive(id);
+    };
+
+    const io = new IntersectionObserver(recompute, { rootMargin: "-45% 0px -50% 0px" });
     sections.forEach((s) => io.observe(s));
-    return () => io.disconnect();
-    // contextSafe is stable
+    // Instant jumps (End/Home, scrollTo, find-in-page) that never cross the band: the IO above
+    // does not fire, so recompute once the scroll has settled (passive, trailing 150 ms).
+    let settle = 0;
+    const onScroll = () => {
+      window.clearTimeout(settle);
+      settle = window.setTimeout(recompute, 150);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.clearTimeout(settle);
+    };
+    // runGsap is stable
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -167,7 +188,6 @@ function ChapterNavInner() {
         type="button"
         aria-expanded={open}
         aria-controls="chapter-list"
-        aria-label={ui.contents}
         onClick={() => setOpen((v) => !v)}
         className="chapter-nav-btn inline-flex min-h-11 items-center gap-3 text-(--fg)"
       >

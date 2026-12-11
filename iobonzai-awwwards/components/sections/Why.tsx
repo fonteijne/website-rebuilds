@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import Image from "next/image";
+import { getImageProps } from "next/image";
 import ChapterOpener from "@/components/ui/ChapterOpener";
 import Figure from "@/components/ui/Figure";
 import { brand } from "@/components/ui/BrandText";
@@ -24,6 +24,23 @@ import { images, type ImageKey } from "@/lib/images";
  * - Otherwise (phones, short screens, reduced motion, the site toggle, lite): a plain stack, the
  *   tab label inline above the title and a 4:3 image plate. CSS only, no JS either way.
  */
+/**
+ * <img> attributes from next/image's getImageProps, computed here on the server (like UseCases):
+ * srcset through the image optimizer, sizes, quality 75, the intrinsic width/height, lazy + async.
+ * A plain <img> keeps the next/image client component (~5.6 KB gz) out of the page's JS. The 4:3
+ * plate reserves the space (no CLS); the image fills it with object-fit: contain. No blur
+ * placeholder: these WebPs have transparent areas, and without next/image's client onLoad the blur
+ * would stay visible behind them; the night plate is the placeholder.
+ */
+const reasonImg = (key: ImageKey) =>
+  getImageProps({
+    src: images[key],
+    alt: "",
+    sizes: "(min-width: 1024px) 30vw, 90vw",
+    quality: 75,
+    style: { objectFit: "contain" },
+  }).props;
+
 export default function Why() {
   return (
     <section
@@ -82,16 +99,8 @@ export default function Why() {
                       plateClassName="why-plate aspect-[4/3]"
                       frameClassName="why-frame"
                     >
-                      <Image
-                        src={images[reason.image as ImageKey]}
-                        alt=""
-                        fill
-                        sizes="(min-width: 1024px) 30vw, 90vw"
-                        quality={75}
-                        placeholder="blur"
-                        // Inline (not a class), so next/image sizes the blur placeholder the same way.
-                        style={{ objectFit: "contain" }}
-                      />
+                      {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps output (see reasonImg) */}
+                      <img {...reasonImg(reason.image as ImageKey)} alt="" className="absolute inset-0 h-full w-full" />
                     </Figure>
                   </div>
                 </article>

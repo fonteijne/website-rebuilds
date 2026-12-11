@@ -34,7 +34,13 @@
 /* ------------------------------------------------------------------ */
 
 /* Never a transform/filter/backdrop-filter on <header> (fixed menu panel). */
+/*
+ * The bar sits above the menu prelayer and panel (same stacking context, the fixed <header>): they
+ * start at yPercent -100 from top: var(--header-h), so they slide out from under the bar instead
+ * of over the logo, the CTA and the toggle while they move.
+ */
 .masthead-bar {
+  z-index: calc(var(--z-menu) + 2);
   border-bottom: 1px solid transparent;
 }
 .masthead[data-scrolled] .masthead-bar,
@@ -62,7 +68,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 11;
+  z-index: calc(var(--z-menu) + 3); /* over the bar's bottom edge */
   height: 2px;
   background: var(--color-cobalt);
   transform-origin: 0 50%;
@@ -236,6 +242,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  min-width: 44px; /* "FAQ" alone was 29–31 px wide */
   color: var(--fg);
   text-decoration: underline;
   text-decoration-color: transparent;

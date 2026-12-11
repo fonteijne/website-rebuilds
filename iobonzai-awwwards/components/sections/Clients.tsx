@@ -59,7 +59,10 @@ export default function Clients() {
                     className={`absolute inset-y-0 left-0 w-px bg-(--rule) ${i === 3 ? "max-lg:hidden" : ""}`}
                   />
                 ) : null}
-                <div data-inview="mask" style={{ "--i": i + 2 } as CSSProperties}>
+                {/* min-w-0 + max-w-full: the grid item may shrink below the logo's width, so a wide
+                    wordmark scales down inside its cell (MaskLogo: max-width 100 %, mask contain)
+                    instead of crossing the cell rule (Essent/Miele at 1024 and 320). */}
+                <div data-inview="mask" style={{ "--i": i + 2 } as CSSProperties} className="min-w-0 max-w-full">
                   <span data-mask>
                     <MaskLogo
                       name={logo.name}

@@ -24,7 +24,8 @@
   /*
    * Rows: --on = 1 for the active row (and for every row until one is active, i.e. before
    * hydration, without JS and above the list). Inactive: night text at 0.72 (≈ 8:1 on sand), the
-   * slate body at 0.84 (≈ 5.6:1: slate at 0.72 would drop to 4.1:1). The toggle is never dimmed.
+   * slate body at 0.84 (≈ 5.6:1: slate at 0.72 would drop to 4.1:1). The toggle and the mauve
+   * `.fig` index are never dimmed (mauve at 0.72 would be 2.79:1; at 1 it is 4.66:1).
    */
   .uc .uc-row {
     --on: 1;
@@ -39,7 +40,7 @@
   .uc[data-active="5"] .uc-row:nth-child(5) {
     --on: 1;
   }
-  .uc .uc-row :is(.fig, .uc-kbox, .uc-title) {
+  .uc .uc-row :is(.uc-kbox, .uc-title) {
     opacity: calc(0.72 + 0.28 * var(--on));
   }
   .uc .uc-row .uc-body {
@@ -78,7 +79,7 @@
  * delay 0.45 s). Reduced motion / the toggle: no scale and no transitions (instant swaps).
  */
 @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="off"]) .uc .uc-row :is(.fig, .uc-kbox, .uc-title, .uc-body) {
+  :root:not([data-motion="off"]) .uc .uc-row :is(.uc-kbox, .uc-title, .uc-body) {
     transition: opacity 0.5s var(--ease-brand);
   }
   :root:not([data-motion="off"]) .uc .uc-cap {

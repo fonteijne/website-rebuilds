@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, type ComponentProps, type MouseEvent } from "react";
 import { useLenis } from "@/components/providers/SmoothScroll";
-import { motionAllowed, prefersReducedMotion } from "@/lib/gsap";
+import { motionAllowed, prefersReducedMotion } from "@/lib/motion";
 import { usePicks } from "@/lib/demo-picks";
 import { isOpenPage } from "@/components/ui/HomeLink";
 

@@ -2,7 +2,7 @@
 
 Second rebuild of [iobonzai.com](https://www.iobonzai.com) as a sales page, made for an A/B comparison with `../iobonzai` (site 1). Same copy, forms, API, legal pages, URLs and claims; a different design: a light-first Swiss technical journal on sand paper with a visible 12-column grid, numbered chapters, mono labels, crop-marked figures and registration marks as the only ornament. Cobalt is the only spot colour and appears as a fill only where you can book ("cobalt = act").
 
-**Stack:** Next.js 16.5 (App Router, Turbopack) · React 19.3 (`<ViewTransition>`) · TypeScript · Tailwind CSS v4 · GSAP 3.15 via `@gsap/react` (ScrollTrigger and SplitText loaded on demand, no DrawSVG) · Lenis (loaded lazily, on `gsap.ticker`) · Manrope Variable + Geist Mono via `next/font/local`.
+**Stack:** Next.js 16.5 (App Router, Turbopack) · React 19.3 (`<ViewTransition>`) · TypeScript · Tailwind CSS v4 · GSAP 3.15 (loaded after `load` + idle, not in the first-load JS; ScrollTrigger and SplitText on demand, no DrawSVG) · Lenis (loaded lazily, on `gsap.ticker`) · Manrope Variable + Geist Mono via `next/font/local`.
 
 ```bash
 npm install
@@ -38,7 +38,7 @@ House rules: *it moves because you move* (only the ≤1.2 s cover intro and the 
 | Route change | Plain | View Transition page turn + CTA → form-card morph |
 | Same | | `lib/content.ts`, forms, API, legal pages, SEO, URLs and anchors, section order, claims |
 
-**Brand sign-off note:** light-first is a deliberate inversion of a night/cobalt brand for the comparison. Logo, tokens, Manrope and the gradient heading signature are kept.
+**Brand sign-off note:** light-first is a deliberate inversion of a night/cobalt brand for the comparison. Logo, tokens, Manrope and the gradient heading signature are kept. See [Brand sign-off](#brand-sign-off) before go-live.
 
 ## Pages (same URLs as site 1)
 
@@ -54,14 +54,17 @@ House rules: *it moves because you move* (only the ≤1.2 s cover intro and the 
 ## Structure
 
 - `lib/content.ts`: all copy (from site 1, unchanged) plus the UI-only `chapters` and `ui` labels at the end. Components contain no copy.
-- `lib/gsap.ts`: the only static GSAP imports (`gsap`, `@gsap/react`). `loadScrollTrigger()` / `loadSplitText()` (lazy, memoised), `useScrollFx()` (the only way to create a ScrollTrigger: idle, motion and kill-switch gated, never during hydration), `useIdleGSAP()`, `MQ`, `DUR`/`EASE`/`STAGGER`, `durScale()`, `motionAllowed()`, `scrollFxAllowed()`, `isDeepTarget()`, `onIdle()`, `setLenis()`/`getLenis()`.
+- `lib/motion.ts`: the gsap-free half of the motion layer, imported by components: `MQ`, `DUR`/`EASE`/`STAGGER`, `durScale()`, `motionAllowed()`, `isDeepTarget()`, `onIdle()`, `setLenis()`/`getLenis()`, `loadGsap()` / `loadGsapDeferred()` (GSAP after `load` + idle), `loadSplitText()`, `failOpen()`, and the hooks `useLazyGSAP()` (useGSAP semantics: a `gsap.context()` bound to `scope`, reverted on unmount and on dependency changes), `useIdleGSAP()`, `useScrollFx()` (the only way to create a ScrollTrigger: idle, motion and kill-switch gated, never during hydration) and `useGsapRunner()` (event-driven chrome animations; before GSAP has loaded the end state is shown at once).
+- `lib/gsap.ts`: the only static GSAP imports (`gsap`, `@gsap/react`), itself only loaded with `import()` through `lib/motion.ts`. `loadScrollTrigger()` / `loadSplitText()` (lazy, memoised; a failed load fails open, see below).
 - `lib/flags.ts`: `FX_LITE` (kill switch). `lib/mark.ts`: the bonsai mark split into 6 dot clusters. `lib/demo-picks.ts`: the "Add to my demo" store (P2). `lib/inview.ts`: `observeOnce` (IntersectionObserver).
 - `app/globals.css`: tokens (`@theme` + `:root`), surfaces (`[data-surface]`), type classes, `.page-grid`/`.grid-rules`, `.label`/`.fig`, `.btn`, the `js:`/`fx:`/`fxl:` variants and the reduced-motion block. `app/styles/inview.css` (one-shot reveals), `registration.css` (RegisteredTitle plates, AssemblingMark), `chrome.css` (masthead, menu, Contents, footer, page transitions, cursor), and one `s-*.css` per section package.
 - `components/providers/*`: `MotionProvider` (`useMotion()`, `setMotionPref()`), `SmoothScroll` (lazy Lenis, `useLenis()`, route-change scroll/focus).
 - `components/layout/*`: `Masthead` (+ mobile menu), `ChapterNav` (Contents + running head), `Footer` + `FooterCurtain`, `PageTransition`.
 - `components/ui/*`: `Button`/`BtnInner`/`btnClass`, `Icon`, `Logo`/`LogoSprite`, `BrandText`, `HomeLink`/`PageLink`, `DemoCtaLink`, `Reassurance`, `MotionToggle`, `Marks` (`RegistrationMark`, `CropMarks`), `MaskLogo`, `Figure`, `ChapterOpener`, `RegisteredTitle`, `AssemblingMark`.
-- `components/fx/*`: `InViewRoot` (one IO for all reveals), `SplitHeading`, `ScrollWords`, `ScrollBand`, `CountUp`, `Magnet`, `DrawIcons`, `RegistrationCursor` (P2), `Decode` (P2), plus the section islands.
+- `components/fx/*`: `InViewRoot` (one IO for all reveals), `SplitHeading`, `ScrollWords`, `ScrollBand`, `CountUp`, `Magnet`, `DrawIcons`, `RegistrationCursor` (P2, loaded by `CursorLoader` on the first fine mouse move), `Decode` (P2), plus the section islands.
 - `components/sections/*`: one server component per section, in page order. `components/demo/*`: forms (logic from site 1). `components/legal/LegalPage.tsx`.
+
+**P2 items (all three shipped):** the registration cursor (§3.10; fine pointer + motion only, loaded on the first mouse move), `Decode` on chapter 08's label (Security), and the demo picks (§3.14: "Add to my demo" toggles in 04 Use cases, a count bubble on the masthead CTA, and the matching interest pills pre-checked in the home demo form). They are the first things to cut if the budget gets tight.
 
 ### CSS variants
 
@@ -88,32 +91,143 @@ Same as site 1. Set in Vercel, never in the repo:
 | `CONTACT_TO` | yes, for sending | Inbox for demo requests and messages |
 | `CONTACT_FROM` | yes, for sending | Verified sender |
 | `SITE_INDEXABLE` | no | `true` at go-live: removes `noindex` |
-| `NEXT_PUBLIC_SITE_URL` | no | Canonical base URL |
+| `NEXT_PUBLIC_SITE_URL` | no | Canonical base URL, e.g. `https://www.iobonzai.com` (falls back to the Vercel production URL, `VERCEL_PROJECT_PRODUCTION_URL`) |
 | `NEXT_PUBLIC_FX` | no | `lite` = kill switch (see above) |
 
 Without the mail env vars the routes answer `501 not_configured` and the forms show the phone fallback.
 
+**HubSpot** (as in site 1): the live site posts to HubSpot (portal `513128`, region `eu1`; demo form `f4bdb830-c82e-481e-a956-c41491cf1d70`, contact form `a00eb70d-cb99-4d06-8f5f-d52dd106cc15`; fields `firstname`, `lastname`, `country__be_nl_other_`, `email`, `bonzai_demo_interest`, `bonzai_demo_comment` / `message`). This rebuild deliberately does **not** send test leads into the client's CRM. Switching the routes to the HubSpot Forms API at go-live is a small change in `lib/mail.ts` and the two route handlers; the field names above map one to one.
+
+### Go-live checklist
+
+- Set `SITE_INDEXABLE=true` and `NEXT_PUBLIC_SITE_URL`.
+- Mail or HubSpot: set the Resend env vars, or switch the routes to HubSpot (above).
+- **Rate limiting:** `/api/demo` and `/api/contact` only have the same-origin, content-type, size, honeypot and minimum-fill-time guards (the fill time is reported by the client), identical to site 1. Once mail is configured, a script can send unlimited mails to `CONTACT_TO`. Add a Vercel WAF rate-limit rule on `/api/*` (no code), or `@upstash/ratelimit` with `Redis.fromEnv()` and a no-op fallback when its env vars are missing.
+
 ## Vercel
 
-- Project `ma6hx8l`, **Root Directory** `iobonzai-awwwards`, framework preset Next.js, function region `fra1`.
-- Not live: `noindex` stays on (`X-Robots-Tag` + `Referrer-Policy: no-referrer` via `next.config.ts`, robots metadata, `robots.txt`). No env vars are set, so the forms show the 501 phone fallback.
+- Project: `ma6hx8l` (a neutral random name, like site 1's `oc3skdu`, so the URL doesn't reveal the client). Production URL: <https://ma6hx8l.vercel.app> until a custom domain is added.
+- **Root Directory:** `iobonzai-awwwards`. Framework preset: Next.js (build `next build`, output handled by Vercel). There is no `vercel.json`: headers and the `/book-a-demo` redirect live in `next.config.ts`.
+- **Function region:** `fra1` (Frankfurt; Settings → Functions), so form submissions are handled in the EU. All pages are static and served from the edge; only `/api/demo` and `/api/contact` are functions.
+- **Not live: noindex.** Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` and `Referrer-Policy: no-referrer` (`next.config.ts`), metadata says `noindex`, and `robots.txt` disallows everything. No env vars are needed for the comparison: the forms answer 501 and show the phone fallback.
+- **Deployment Protection:** Vercel's default (Standard Protection) puts Vercel Authentication on preview and branch URLs; the production URL stays public, so anyone with the link can open it (noindex keeps it out of search). Before sharing, check Settings → Deployment Protection: share the production URL, or a Shareable Link for one preview, rather than turning protection off. Lighthouse or Playwright runs against a protected preview need a Protection Bypass for Automation secret (header `x-vercel-protection-bypass`), never committed to the repo.
+- Set `NEXT_PUBLIC_SITE_URL` to the production URL if canonical and OG URLs must not depend on `VERCEL_PROJECT_PRODUCTION_URL`.
 
 ## Performance
 
-Targets (local production build, Lighthouse 13 mobile, median of ≥ 5 runs): `/` Perf ≥ 92, LCP ≤ 1.5 s, CLS 0, TBT ≤ 250 ms, first-load JS ≤ 180 KB gz; INP ≤ 150 ms at 4× CPU.
+**Targets** (SPEC §6; local production build, Lighthouse 13 mobile, median of ≥ 5 runs):
 
-| Route | Perf | LCP | CLS | TBT | First-load JS (gz) |
+| Route | Perf | LCP | CLS | TBT | First-load JS (gz, before `load`) |
 | --- | --- | --- | --- | --- | --- |
-| `/` | TBD | TBD | TBD | TBD | TBD |
-| `/demo` | TBD | TBD | TBD | TBD | TBD |
-| `/get-in-touch` | TBD | TBD | TBD | TBD | TBD |
-| `/privacy-policy` | TBD | TBD | TBD | TBD | TBD |
-| 404 | TBD | TBD | TBD | TBD | TBD |
+| `/` | ≥ 92 (hard ≥ 90) | ≤ 1.5 s | 0 | ≤ 250 ms | ≤ 180 KB |
+| `/demo` | ≥ 92 | ≤ 1.3 s | 0 | ≤ 250 ms | ≤ 170 KB |
+| `/get-in-touch` | ≥ 94 | ≤ 1.3 s | 0 | ≤ 200 ms | ≤ 165 KB |
+| legal (`/privacy-policy`) | ≥ 95 | ≤ 1.2 s | 0 | ≤ 150 ms | ≤ 150 KB |
+| 404 | ≥ 95 | n/a | 0 | n/a | ≤ 150 KB |
+
+Plus INP ≤ 150 ms at 4× CPU, ≤ 10 % long frames while scrolling a phone and ≤ 20 % at 1440 with Lenis (4× CPU), ≤ 450 KB transfer on the initial mobile load and ≤ 1 MB for a full scroll of `/`, and 0 WebGL/canvas contexts.
+
+**Measured** December 2026 on the local production build (`next build && next start`), final gate before the deploy. Lighthouse 13 mobile (default simulated throttling), 5 runs per route; medians, with the range over the 5 runs in brackets. Accessibility was 100 and Best practices 100 in every run (404: 96, for the console's 404 status message). SEO is 54–69 only because of the deliberate `noindex`.
+
+| Route | Perf | FCP / LCP | CLS | TBT | First-load JS (gz) |
+| --- | --- | --- | --- | --- | --- |
+| `/` | 99 [99–100] | 1.06 s [1.05–1.06] | 0 | 107 ms [74–146] | 170.2 KB (≤ 180) |
+| `/demo` | 100 [100] | 0.91 s [0.91] | 0 | 61 ms [43–67] | 160.8 KB (≤ 170) |
+| `/get-in-touch` | 99 [99–100] | 0.90 s [0.90–0.91] | 0 | 104 ms [43–118] | 159.5 KB (≤ 165) |
+| `/privacy-policy` | 99 [96–100] | 0.91 s [0.91] | 0 | 120 ms [63–220] | **155.3 KB** (≤ 150, see Deviations) |
+| 404 | 100 [100] | 0.91 s [0.90–0.91] | 0 | 64 ms [60–90] | **154.7 KB** (≤ 150, see Deviations) |
+
+- FCP = LCP on every route. LCP element: `/` the lead paragraph `p.fs-lead` (Lighthouse emulates a phone; at ≥ 768 it is the H1 line `#hero-title .reg-line`, see Deviations), `/demo` the H1 `#demo-title .reg-line`, `/get-in-touch` the lead, legal the first paragraph, 404 the footer tagline.
+- The 404 row is measured with `--ignore-status-code` (Lighthouse refuses a 404 status otherwise).
+- One of five `/privacy-policy` runs had TBT 220 ms (Perf 96); the median is within budget.
+- First-load JS = gzip (level 6) of every script requested before the `load` event at 390 × 844, cache disabled (1 KB = 1,000 bytes). GSAP (27.9 KB gz), Lenis (6.3 KB), ScrollTrigger (17.6 KB, `/` only) and SplitText (3.4 KB, `/` only) are requested 20–85 ms after `load`.
+- **Transfer** (390 × 844, cache disabled): 393.6 KB after `load` + 3 s (≤ 450 KB); 573.1 KB after a full scroll of `/` (550.2 KB at 1440; ≤ 1 MB). 0 WebGL/canvas contexts.
+- **Fonts delayed 1.5 s** (SPEC §9 gate 3): CLS 0.0007 / 0.0007 / 0.0022 / 0.0041 / 0.0039 at 320 / 390 / 768 / 1024 / 1440, H1 line count unchanged (7 / 7 / 7 / 6 / 6), LCP at 168–180 ms. Not exactly 0, see Deviations.
+
+**Interactions** (INP proxy: worst Event Timing duration per interaction; 390 × 844 touch phone at 4× CPU, the ≥ 1024-only Contents and scene toggle at 1440 × 900; median [max] of 3–5 runs; budget ≤ 150 ms):
+
+| Interaction | INP | Interaction | INP |
+| --- | --- | --- | --- |
+| Menu open | 64 ms [72] | FAQ open / close | 48 [64] / 40 [48] ms |
+| Menu close | 64 ms [72] | Use case next / previous | 32 [56] / 32 [32] ms |
+| Menu link | 64 ms [72] | Form submit with errors (`/`, first / repeat) | 80 [96] / 56 [56] ms |
+| Platform tab | 56 ms [64] | Form submit with errors (`/demo`) | 96 ms [96] |
+| Motion toggle off / on | 32 [48] / 32 [32] ms | CTA → `/demo` (navigation ≤ 365 ms) | 56 ms [72] |
+| Contents open / close (1440) | 24 [40] / 24 [32] ms | Contents link (1440) | 56 ms [64] |
+| Scene toggle (1440) | ≤ 16 ms | | |
+
+**Scrolling at 4× CPU** (rAF frames over 25 ms while the page moves, whole of `/`): 390 phone 0.5 % (5 of 991 frames; programmatic scroll at 1,200 px/s, touch stays native), 1440 with Lenis 0.4 % (7 of 1,805 frames; mouse wheel at 1,200 px/s). Worst long animation frame 61 ms (390) / 95 ms (1440). Without input, 3.5–6.5 s after `load`, the main thread is busy ≈ 45 ms/s (390) and ≈ 110 ms/s (1440, which includes the HeroMock intro in the first view) at 4× CPU.
+
+Scores swing a few points with machine load; re-measure on the deployed URL (Lighthouse needs the protection bypass on previews, see Vercel).
 
 ## Deviations
 
-TBD (filled in at delivery).
+Performance and code:
 
-## Recommended
+- **GSAP is not eager** (§6 listed "gsap core + @gsap/react ~30 KB, eager"). With it eager every route was 14–34 KB over its first-load budget (`/` 202.5 KB). GSAP now loads after `load` + an idle period (`lib/motion.ts`), so components use `useLazyGSAP()` / `useIdleGSAP()` / `useScrollFx()` / `useGsapRunner()` instead of importing `useGSAP` directly. They keep `useGSAP`'s contract (a `gsap.context()` bound to a `scope` ref, everything reverted on unmount and on dependency changes, `contextSafe` for handlers). A menu or Contents tap before GSAP has loaded shows the end state without animation. Effect setups wait for `load` + idle (HeroMock's reduced-motion end state lands ≈ 0.9 s after navigation at 4× CPU).
+- **Fail open:** if a lazy motion chunk (GSAP, ScrollTrigger, SplitText) fails to load, `failOpen()` drops `html.js` like the 4 s failsafe, so every gated start state (reveals, the problem scene's stage mode, split headings) shows its static, readable state.
+- **Legal and 404 first-load JS: 155.3 / 154.7 KB against 150 KB.** React + react-dom + the Next runtime alone are ≈ 137 KB here, and the layout chrome (masthead, menu, Contents, footer, motion toggle, links, UI strings) adds ≈ 17.6 KB. Reaching 150 would mean splitting the masthead chrome off the critical path, at a layout-shift risk at ≥ 1024. Treat ≈ 156 KB as the floor for these routes. Already removed: next/script on the legal pages (the ToC spy is now a 0.4 KB client leaf), next/image's client code on `/` (Why uses `getImageProps` + `<img>`), and the eager cursor.
+- **Gate 3 (font swap) CLS is 0.0007–0.0041, not 0.** next/font's generated fallback had only `src: local(Arial)` and failed where Arial is missing (Linux, Android), so the swap moved every line vertically (CLS up to 0.015). `app/globals.css` now declares `manrope-fallback` (several local sources, one face per weight band, size-adjust per band, overrides divided by it). The H1 line count and every line box stay the same. What is left is per-word width differences (e.g. the H1 half "unified," is 4 % wider in Manrope than in the fallback); exact 0 with `font-display: swap` would need `optional`, which shows the system font on a first visit and needs a brand sign-off.
+- **Gate 3 LCP element:** at ≥ 768 it is now `#hero-title .reg-line` (it was the plate pseudo-element). The plates are hidden until their animation starts (0.1 s / 0.16 s), so the text paints first. At 320/390 the LCP element is the lead paragraph `p.fs-lead`: the H1 is split into per-line blocks, each smaller than the lead. Changing that is a design change (one text block for the H1). LCP timing is unaffected (Lighthouse mobile ≈ 1.05 s).
+- **Motion toggle:** the button updates at once (optimistic `aria-pressed` + knob). The global switch (`html[data-motion]`, every `useMotion()` consumer) runs right after that frame has painted. INP at 4× is 48 ms (off) / 32 ms (on), down from 248 / 168 ms. The switch itself is still a ≈ 190 / 120 ms task at 4× (a full-document style recalc), now after the interaction's paint.
+- **Footer curtain** is only on while the end of `<main>` is within one viewport of the screen (§3.9 had it always on ≥ 1024). A sticky footer is geometrically inside the viewport behind `<main>`, and any reflow of it (the font swap) counted as CLS at the top of the page. At the page end the curtain behaves as before (gate 8 unchanged).
+- **Lenis still loads on touch devices** (`syncTouch: false`, so touch scrolling stays native, as §6 says), because it gives the in-page anchor links (menu, Contents, CTAs) their smooth scroll. Cost: one `gsap.ticker` loop at rest. ScrollTrigger keeps its own rAF loop anyway, so skipping Lenis on phones would save only ≈ 5 ms/s at 4× CPU.
+- **Magnet ×4 on `/`** (masthead CTA, hero CTA, ring, submit) against "≤ 3" in §6: §4.1 asks for the hero CTA Magnet (≥ 1024) explicitly.
+- **Why images** have no blur placeholder: the WebPs have transparent areas, and without next/image's client `onLoad` the blur would stay visible behind them. The night plate is the placeholder.
+- `public/img/logos/client-plopsa.svg` and `client-sibelga.svg` are optimised with svgo (29.6 → 14.8 KB and 14.3 → 8.4 KB, viewBox kept, pixel-identical at 4×), so they no longer match site 1 byte for byte.
 
-A human 5-second usability test at 390 × 844 (agents only ran an automated proxy).
+Layout, accessibility and visual:
+
+- **Problem scene scatter (§4.3 table changed).** With the spec's `--bx`/`--by` values the readable hold (progress 0 → 0.15) put "AI inside the CMS" under the Without/With toggle, "AI inside the CRM" on the before-points, "Browser plug-ins" past the right edge and the lowest slugs below the fold at 1024–1920. Now: slug 2 `{10, −14}` (was `{16, −30}`), slug 3 `bx 8` (−4), slug 4 `bx 12` (22), slug 5 `by 31` (34), slug 6 `by 28` (40); rotations unchanged. On short stages the y unit is `clamp(0px, (100cqh − 330px) / 50, 1cqh)` instead of `1cqh` (it only bites below a ≈ 590 px stage, e.g. 1024 × 600, where slug 1 otherwise covered the H3). CSS first paint and the GSAP `fromTo` use the same values (`Problem.tsx` `SCATTER`, `s-hero-problem.css`, `InRegisterScene`). Measured at progress 0.05 from 1024 × 600 to 1920 × 1080: no slug under the toggle, the H3, the masthead or a viewport edge, none on the before-points.
+- **Cover on short laptop screens.** At ≥ 1024 wide and ≤ 850 tall the H1 size is also capped at `16svh` (never below the 7rem floor, still 3 lines with line 2 indented) and the gaps above and below the lead are tighter, so the primary CTA and the reassurance are in the first view at 1366 × 768, 1280 × 800 and 1024 × 768 (at 1280 × 720 the CTA is, the reassurance's second row is 14 px below the fold). 1440 × 900 and taller are unchanged. The §2.3 fit table only lists widths.
+- **Use-case index:** the mauve `.fig` number (`4.n`) is not dimmed in inactive rows (mauve at 0.72 was 2.79:1; at 1 it is 4.66:1). The kicker box clips with `overflow: hidden` instead of `clip` (same look; axe treats only `hidden` as clipping and otherwise reported the parked hover band as the kicker's background).
+- **Final CTA tab order at ≥ 1024:** the form (cols 7–12) comes before the left column's next steps and phone link in the DOM, so Tab leaves the form and goes back up to the phone link. Moving the left-column block first would break the phone order of §4.14 (form card before the phone link and the next steps); the order still preserves meaning (WCAG 2.4.3). Accepted.
+- **Footer curtain (needs a spec decision):** while the curtain is on (≥ 1024, end of `<main>` within one viewport), the footer is sticky under `<main>`. Keyboard focus is handled (focusing a footer link scrolls to the end), but `scrollIntoView` and browser find-in-page can land on footer text that is still covered by `<main>`. Hiding the footer until the reveal (`visibility`/`inert`) would drop the `contentinfo` landmark, so it is left as specified (§3.9). The only fully robust option is to drop the curtain.
+- **Forms have no rate limit** (parity with site 1); see the go-live checklist.
+- **Without JS** the three platform panels are all shown, stacked, so every product's copy and CTA stays reachable (§7). The tablist still shows; its buttons do nothing without JS.
+
+Content (sanctioned by the spec, listed for the A/B comparison):
+
+- Skip link "Skip to content" (site 1: "Skip to the main content"), §10 `ui.skip`.
+- Legal pages' bottom CTA has no "Your next step" eyebrow (§5 legal CTA).
+- The 404 has only the HomeLink, no "Book my demo" button (§5: "0 JS beyond the layout").
+- Masthead phone link accessible name "Talk to an expert: +32 …" (site 1: "Talk to an expert at +32 …").
+- `theme-color` is sand `#ebe8e3` (§2.2; site 1: night `#00000f`).
+- Home heading outline: the use-case h3s are the product names (§4.6 "h3 = kicker") instead of site 1's outcome titles. The "Without / With iO Bonzai" h4s are labels. The footer h2s are Navigate, Contact, Legal, iO (§3.9) instead of Platform, Contact. Google sees different h3 texts on `/`.
+
+## Verification (SPEC §9, final gate)
+
+Run on the production build (`npm run build && npm run start`) with Playwright (Chromium) and axe-core, December 2026.
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc --noEmit`, `npm run build` | Pass (17 static pages, 2 API routes) |
+| 1. Overflow (320–1920, 200 % zoom; 8 routes incl. 404; normal and reduced motion; every `.label`/`.fig`) | Pass, 0 failures |
+| 2. Fold | Pass. 390 × 844: H1 bottom 294, CTA bottom 543, reassurance 574; 360 × 740: trust list top 578; 1440 × 900: Fig. 01 shows 319 px; masthead CTA visible at every width |
+| 3. Fonts delayed 1.5 s | Deviation: CLS 0.0007–0.0041 (not 0); LCP element is the lead at 320/390 (see Deviations) |
+| 4. Lighthouse × 5 per route | Pass except first-load JS on legal and 404 (see Performance and Deviations); Accessibility 100 everywhere |
+| 5. Trace at 4× CPU | Pass: long frames 0.5 % (390) / 0.4 % (1440, Lenis); every INP ≤ 96 ms |
+| 6. Reduced motion and `data-motion=off` (390, 1440) | Pass: nothing hidden, panels mode, no plates, no sticky sheets, no Lenis |
+| 7. Claims placement (375–1440) | Pass: below the DPA link is "EU-hosted", below the sub-processors link "Full visibility and control"; badges line ≥ 155 px from any link |
+| 8. Curtain at 1440 × 900 | Pass: footer fully visible at the end (top 127, bottom 900); Tab from the form into the footer leaves 0 of 14 stops covered |
+| 9. View transitions | Pass: at most one `demo-card` in every frame (ring, hero and masthead CTA, and Back), no console errors |
+| 10. Anchors | Pass: `/#bonzai-chat`, `/#cms-intigration`, `/#faq`, `/#demo-form`, `/demo#demo-card` (direct and cross-route, 390 and 1440); on the phone snap row the card is in view (20–352 px) |
+| 11. 5-second proxy (390 × 844) | Pass: "Book my demo" in the first view at 10.9:1, H1 "All your AI, unified, secure and ready to scale." |
+| 12. Side by side with site 1 (1440, 390) | Reviewed: site 2 does not read calmer than intended (cobalt floods, chapter numerals); a human comparison is still recommended |
+| axe-core (WCAG 2.0/2.1/2.2 AA + best practice; 8 routes × 390/1440 × normal/reduced motion) | Pass, 0 violations |
+| No JS | Pass: no hidden text on any route (the phone use-case row scrolls horizontally, as designed) |
+| Forms without env vars | Pass: `/api/demo` and `/api/contact` answer 501, the forms show the phone fallback; `/book-a-demo` → 308 `/demo` (query kept) |
+
+## Brand sign-off
+
+- **Claims unchanged.** The first 658 lines of `lib/content.ts` are byte-identical to site 1 (only UI labels are appended), and so are the legal texts, API routes, SEO helpers, logos, partners, numbers, phone and address. The two client logo SVGs are optimised but look the same. The open questions in `../iobonzai/README.md` (ISO 27001 scope, the training mechanism, the EU AI Act wording, logo permissions) apply here unchanged and block go-live in the same way.
+- **The design needs brand approval.** Light-first sand paper, Manrope 300 at display sizes, the registration plates, the cropped giant logo and the bonsai mark split into gathering dot clusters are new interpretations of iO Bonzai's brand. Get sign-off from iO's brand owner on the light ground, the plate colours (cyan and blush on cobalt) and the treatment of the logo and mark before this variant goes live, whatever the A/B result.
+
+## Recommended: a human 5-second test
+
+The automated proxy (gate 11) only checks that the CTA and H1 are in the first view. Before choosing between site 1 and site 2, run a real 5-second test:
+
+- 5–8 people from the target audience (marketing, IT or digital leads at mid-size and large companies), on a phone (390 × 844 or their own) and separately at 1440 × 900.
+- Show the first screen of `/` for 5 seconds, then hide it. Ask: What does this company offer? Who is it for? What can you do next? Which word describes it?
+- Show site 1 and site 2 to different people, or alternate the order, so the second one isn't judged as "the same page again".
+- Pass: at least 4 of 5 describe a secure AI platform for companies and mention booking a demo. Note any doubt about "In Register" visuals being read as a print or design agency.

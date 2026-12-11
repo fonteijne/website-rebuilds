@@ -6,7 +6,7 @@ import SmoothScroll from "@/components/providers/SmoothScroll";
 import Masthead from "@/components/layout/Masthead";
 import Footer from "@/components/layout/Footer";
 import InViewRoot from "@/components/fx/InViewRoot";
-import RegistrationCursor from "@/components/fx/RegistrationCursor";
+import CursorLoader from "@/components/fx/CursorLoader";
 import { LogoSprite } from "@/components/ui/Logo";
 import { site, ui } from "@/lib/content";
 import { BASE_URL, INDEXABLE } from "@/lib/seo";
@@ -99,7 +99,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </main>
             <Footer />
             <InViewRoot />
-            <RegistrationCursor />
+            <CursorLoader />
           </SmoothScroll>
         </MotionProvider>
       </body>

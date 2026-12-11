@@ -16,7 +16,7 @@
  * - Motion: gsap.quickTo x/y (0.25 s expo.out); scale 0 → 1 on entering a zone and back on leaving.
  */
 import { useRef } from "react";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { useLazyGSAP, MQ } from "@/lib/motion";
 import { useMotion } from "@/components/providers/MotionProvider";
 
 const BLOCK = "input, textarea, select";
@@ -25,8 +25,8 @@ export default function RegistrationCursor() {
   const ref = useRef<HTMLDivElement>(null);
   const motion = useMotion();
 
-  useGSAP(
-    (_ctx, contextSafe) => {
+  useLazyGSAP(
+    (_ctx, contextSafe, gsap) => {
       const el = ref.current;
       if (!el || !motion || !contextSafe) return;
       const mm = gsap.matchMedia();

@@ -27,6 +27,9 @@ const COLUMN_RULES = 12;
  * - Signature intro: CSS only (app/styles/s-hero-problem.css), transform only on the text (never
  *   opacity), once per session (html[data-intro=seen] skips it), none under reduced motion.
  * - Fig. 01 tilts in on a view() timeline (fxl), HeroMock plays its ≤ 4 s timeline once on enter.
+ * - Short laptop screens (≥1024 wide, ≤850 tall): a height-capped H1 and tighter gaps
+ *   (s-hero-problem.css), so the primary CTA and the reassurance are in the first view at
+ *   1366 × 768 and 1280 × 800 (documented deviation from the §2.3 fit table).
  */
 export default function Hero() {
   return (
@@ -76,10 +79,10 @@ export default function Hero() {
           className="fs-mega col-span-full mt-4"
         />
 
-        <div className="hero-rise col-span-full mt-5 lg:col-span-5 lg:row-start-3 lg:mt-10">
+        <div className="hero-rise hero-lead-block col-span-full mt-5 lg:col-span-5 lg:row-start-3 lg:mt-10">
           <p className="fs-lead text-(--fg-2)">{hero.lead}</p>
 
-          <div className="mt-6 grid grid-cols-1 lg:mt-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:[grid-template-areas:'primary_secondary'_'reassure_reassure'_'trust_trust']">
+          <div className="hero-cta-grid mt-6 grid grid-cols-1 lg:mt-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:[grid-template-areas:'primary_secondary'_'reassure_reassure'_'trust_trust']">
             {/* Magnet only ≥1024 (it is fine-pointer + motion only anyway): below that the inline
                 transform it writes is overridden, so the full-width button never drifts. */}
             <Magnet className="w-full max-lg:[&>div]:transform-none! sm:w-auto lg:[grid-area:primary]">
@@ -88,7 +91,7 @@ export default function Hero() {
               </DemoCtaLink>
             </Magnet>
 
-            <Reassurance text={hero.reassurance} className="mt-3 lg:mt-5 lg:[grid-area:reassure]" />
+            <Reassurance text={hero.reassurance} className="hero-reassure mt-3 lg:mt-5 lg:[grid-area:reassure]" />
 
             <ul className="mt-5 grid grid-cols-2 gap-x-4 lg:mt-6 lg:[grid-area:trust]">
               {hero.trust.map((t) => (

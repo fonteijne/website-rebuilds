@@ -72,11 +72,6 @@ export function usePicks(): readonly DemoInterest[] {
   return useSyncExternalStore(subscribe, load, serverSnapshot);
 }
 
-/** Current picks outside React (event handlers). */
-export function getPicks(): readonly DemoInterest[] {
-  return load();
-}
-
 /** Turn one pick on or off. */
 export function setPick(value: DemoInterest, on: boolean) {
   const current = new Set(load());

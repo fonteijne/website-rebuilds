@@ -8,7 +8,7 @@
  * instead of read on every move, so a move costs no layout.
  */
 import { useRef, type ReactNode } from "react";
-import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { useLazyGSAP, MQ } from "@/lib/motion";
 import { useMotion } from "@/components/providers/MotionProvider";
 
 type Props = {
@@ -25,8 +25,8 @@ export default function Magnet({ children, padding = 80, strength = 3, className
   const inner = useRef<HTMLDivElement>(null);
   const motion = useMotion();
 
-  useGSAP(
-    () => {
+  useLazyGSAP(
+    (_ctx, _contextSafe, gsap) => {
       if (!motion) return;
       const mm = gsap.matchMedia();
       mm.add(MQ.fine, () => {

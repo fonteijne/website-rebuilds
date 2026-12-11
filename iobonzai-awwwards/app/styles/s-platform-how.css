@@ -34,6 +34,21 @@
   }
 }
 
+/*
+ * Inactive panels (ProductTabs): parked from first paint while JS runs (the head script sets
+ * :root.js before paint); after hydration the `hidden` attribute parks them too. Without JS (or
+ * after the 4 s no-hydration failsafe) all three panels show, stacked, so every product's copy and
+ * CTA stays reachable.
+ */
+:root.js .product-tabs [role="tabpanel"][data-inactive] {
+  display: none;
+}
+:root:not(.js) .product-tabs [role="tabpanel"] + [role="tabpanel"] {
+  margin-top: 4rem;
+  padding-top: 2.5rem;
+  border-top: 1px solid var(--rule);
+}
+
 /* Resting state: parked just left of the plate (the plate clips it), so it is never visible at rest. */
 .product-tabs .tab-sweep {
   position: absolute;

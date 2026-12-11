@@ -15,6 +15,87 @@
 @import "./styles/s-pages.css";
 
 /*
+ * Manrope's metric-matched fallback (SPEC §2.1, gate 3: no CLS on the font swap). Replaces
+ * next/font's generated face (adjustFontFallback: false in app/fonts.ts), which had only
+ * src: local(Arial): where Arial is missing (Linux, Android) that face failed and the stack fell
+ * through to system-ui with no overrides, so the swap moved every line of text.
+ * - src: the first local sans that exists. The overrides set the vertical metrics whatever font
+ *   resolves, so the line boxes and baselines match Manrope (ascent 1.066, descent 0.300, no line
+ *   gap) on every platform; Arial / Helvetica / Liberation Sans / Arimo also match its widths.
+ * - One face per weight band: font-synthesis is none, so the fallback draws regular glyphs at every
+ *   weight, while Manrope widens from 200 to 800. size-adjust follows Manrope's advance width per
+ *   band (measured against Arial on English copy and on the cover's own strings: 300 = 100.3 %,
+ *   400 = 102.05 %, 500 = 107 %, 600 = 105.65 %), and ascent/descent-override are divided by it
+ *   (overrides are scaled by size-adjust), so every band keeps Manrope's line metrics.
+ */
+@font-face {
+  font-family: manrope-fallback;
+  font-weight: 200 249;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    local("Roboto"), local("Roboto-Regular"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"),
+    local("DejaVu Sans"), local("DejaVuSans");
+  size-adjust: 98.50%;
+  ascent-override: 108.22%;
+  descent-override: 30.46%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: manrope-fallback;
+  font-weight: 250 349;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    local("Roboto"), local("Roboto-Regular"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"),
+    local("DejaVu Sans"), local("DejaVuSans");
+  size-adjust: 100.30%;
+  ascent-override: 106.28%;
+  descent-override: 29.91%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: manrope-fallback;
+  font-weight: 350 449;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    local("Roboto"), local("Roboto-Regular"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"),
+    local("DejaVu Sans"), local("DejaVuSans");
+  size-adjust: 102.05%;
+  ascent-override: 104.46%;
+  descent-override: 29.40%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: manrope-fallback;
+  font-weight: 450 549;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    local("Roboto"), local("Roboto-Regular"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"),
+    local("DejaVu Sans"), local("DejaVuSans");
+  size-adjust: 107.00%;
+  ascent-override: 99.63%;
+  descent-override: 28.04%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: manrope-fallback;
+  font-weight: 550 649;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    local("Roboto"), local("Roboto-Regular"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"),
+    local("DejaVu Sans"), local("DejaVuSans");
+  size-adjust: 105.65%;
+  ascent-override: 100.90%;
+  descent-override: 28.40%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: manrope-fallback;
+  font-weight: 650 800;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Helvetica Neue"), local("HelveticaNeue"),
+    local("Roboto"), local("Roboto-Regular"), local("Liberation Sans"), local("LiberationSans"), local("Arimo"),
+    local("DejaVu Sans"), local("DejaVuSans");
+  size-adjust: 105.80%;
+  ascent-override: 100.76%;
+  descent-override: 28.36%;
+  line-gap-override: 0%;
+}
+
+/*
  * iO Bonzai — "In Register" (SPEC §2). Light-first Swiss journal on sand paper: a visible
  * 12-column grid, mono labels, square plates, cobalt as the only spot colour ("cobalt = act").
  * Brand tokens verbatim from site 1; additions: white and one functional colour, error.
@@ -103,7 +184,7 @@
   /* Header. */
   --header-h: 56px;
 
-  /* Motion (mirrored in lib/gsap.ts DUR / STAGGER). */
+  /* Motion (mirrored in lib/motion.ts DUR / STAGGER). */
   --dur-ui: 0.3s;
   --dur-reveal: 0.9s;
   --dur-panel: 0.7s;
@@ -417,10 +498,6 @@
     line-height: 1.6;
     max-width: 66ch;
   }
-  .fs-small {
-    font-size: var(--fs-small);
-    line-height: 1.5;
-  }
   .tabular {
     font-variant-numeric: tabular-nums lining-nums;
   }
@@ -516,9 +593,11 @@
     grid-area: 1 / 1;
     transition: transform 0.35s var(--ease-out-expo);
   }
+  /* The duplicate is not selectable: copying a CTA (e.g. the phone number) yields its label once. */
   .roll > :last-child,
   .btn-roll > :last-child {
     transform: translateY(calc(100% + 0.4em));
+    user-select: none;
   }
   @media (hover: hover) {
     :is(a, button, .roll-host):hover .roll > :first-child,
@@ -723,13 +802,22 @@
    * DrawIcons (security): the root waits hidden until the idle setup has armed it
    * (data-draw-ready); then items and strokes wait in their start state while armed.
    */
-  :root.js:not([data-motion="off"]) [data-draw-root]:not([data-draw-ready]) {
+  :root.js:not([data-motion="off"]) [data-draw-root]:not([data-draw-ready]):not(:focus-within) {
     opacity: 0;
   }
 }
 [data-draw-armed] [data-draw-item]:not([data-drawn]) {
   opacity: 0;
   transform: translateY(22px);
+}
+/*
+ * Keyboard focus inside an item that has not finished drawing: show it at once (the focus ring must
+ * never sit on a transparent link). !important beats GSAP's inline opacity/transform mid-tween; the
+ * strokes keep drawing.
+ */
+[data-draw-armed] [data-draw-item]:not([data-drawn]):focus-within {
+  opacity: 1 !important;
+  transform: none !important;
 }
 [data-draw-armed] [data-draw-item]:not([data-drawn]) [data-draw-line] {
   opacity: 0;

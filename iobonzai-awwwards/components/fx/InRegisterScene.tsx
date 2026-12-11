@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type MouseEvent, type ReactNode } from "react";
-import { gsap, useScrollFx, getLenis, MQ } from "@/lib/gsap";
+import { useScrollFx, getLenis, MQ } from "@/lib/motion";
 
 type Props = {
   /** The scene DOM (server-rendered in components/sections/Problem.tsx): one `.stage` with the
@@ -50,7 +50,7 @@ export default function InRegisterScene({ children, className = "" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useScrollFx(
-    () => {
+    ({ gsap }) => {
       const scene = ref.current;
       // The stage-mode CSS needs `:root.js` (the layout's 4 s failsafe may have removed it).
       if (!scene || !document.documentElement.classList.contains("js")) return;
@@ -79,8 +79,13 @@ export default function InRegisterScene({ children, className = "" }: Props) {
 
         // Function-based start offsets (re-read on every refresh: invalidateOnRefresh). The stage
         // has no padding, so its client box is the container box that cqw/cqh refer to in CSS.
+        // y unit = clamp(0px, (100cqh - 330px) / 50, 1cqh), as in s-hero-problem.css (short stages).
+        const yUnit = () => {
+          const h = stage.clientHeight;
+          return Math.max(0, Math.min((h - 330) / 50, h / 100));
+        };
         const fromX = (_i: number, el: Element) => (num(el, "--bx") * stage.clientWidth) / 100;
-        const fromY = (_i: number, el: Element) => (num(el, "--by") * stage.clientHeight) / 100;
+        const fromY = (_i: number, el: Element) => num(el, "--by") * yUnit();
         const fromR = (_i: number, el: Element) => num(el, "--br");
 
         const tl = gsap.timeline({

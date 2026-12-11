@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
-import { gsap, useGSAP, motionAllowed, durScale, EASE } from "@/lib/gsap";
+import { useGsapRunner, motionAllowed, durScale, EASE, type Gsap } from "@/lib/motion";
 import { followFragment, useLenis } from "@/components/providers/SmoothScroll";
 import { usePicks } from "@/lib/demo-picks";
 import { cta, nav, site, ui } from "@/lib/content";
@@ -67,14 +67,20 @@ export default function Masthead() {
     return () => io.disconnect();
   }, []);
 
-  const { contextSafe } = useGSAP({ scope: ref });
+  const runGsap = useGsapRunner(ref);
 
   // Display via GSAP's inline style (never visibility/autoAlpha): the panel and its links must be
-  // focusable the moment it opens.
-  const animatePanel = contextSafe((show: boolean) => {
+  // focusable the moment it opens. GSAP loads after `load` + idle (lib/motion); a tap before that
+  // shows or hides the panel at once (the reduced-motion path), without waiting for the chunk.
+  const animatePanel = (show: boolean) => {
     const panel = panelRef.current;
     const pre = preRef.current;
     if (!panel || !pre) return;
+    const ran = runGsap((gsap) => animateWith(gsap, show, panel, pre));
+    if (!ran) for (const el of [pre, panel]) el.style.display = show ? "flex" : "none";
+  };
+
+  const animateWith = (gsap: Gsap, show: boolean, panel: HTMLDivElement, pre: HTMLDivElement) => {
     const items = panel.querySelectorAll("[data-menu-item]");
     const rest = panel.querySelectorAll("[data-menu-rest]");
     gsap.killTweensOf([panel, pre, items, rest]);
@@ -105,7 +111,7 @@ export default function Masthead() {
         onComplete: () => gsap.set([pre, panel], { display: "none" }),
       });
     }
-  });
+  };
 
   // Passed to the header and menu links: with the menu open it releases the page synchronously,
   // inside the click, so what the link does next lands in an unlocked page.
@@ -144,7 +150,7 @@ export default function Masthead() {
     setPageHidden(true);
     panelRef.current?.querySelector<HTMLElement>("a[href], button:not([disabled])")?.focus({ preventScroll: true });
     return () => setPageHidden(false);
-    // animatePanel is stable via contextSafe
+    // animatePanel only reads refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lenis]);
 
@@ -210,7 +216,7 @@ export default function Masthead() {
         className="masthead fixed inset-x-0 top-0 z-(--z-header)"
         style={{ viewTransitionName: "masthead" }}
       >
-        <div className="masthead-bar page-grid relative z-10 flex h-(--header-h) items-center justify-between gap-2 bg-(--bg) lg:gap-6">
+        <div className="masthead-bar page-grid relative flex h-(--header-h) items-center justify-between gap-2 bg-(--bg) lg:gap-6">
           <HomeLink
             href="/"
             aria-label={`${site.name} home`}
@@ -226,7 +232,7 @@ export default function Masthead() {
             <ul className="flex items-center gap-5 xl:gap-6">
               {nav.map((item) => (
                 <li key={item.href}>
-                  <HomeLink href={item.href} className="label masthead-nav-link roll-host inline-flex min-h-11 items-center text-(--fg)">
+                  <HomeLink href={item.href} className="label masthead-nav-link roll-host inline-flex min-h-11 min-w-11 items-center justify-center text-(--fg)">
                     <span className="roll">
                       <span>{item.label}</span>
                       <span aria-hidden="true">{item.label}</span>

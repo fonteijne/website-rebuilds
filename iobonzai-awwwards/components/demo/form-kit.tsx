@@ -27,7 +27,7 @@ import {
   type ReactNode,
 } from "react";
 import type Lenis from "lenis";
-import { gsap, useGSAP, MQ, durScale, motionAllowed } from "@/lib/gsap";
+import { useLazyGSAP, MQ, durScale, motionAllowed } from "@/lib/motion";
 import { useLenis } from "@/components/providers/SmoothScroll";
 import Icon from "@/components/ui/Icon";
 import { BtnInner, btnClass } from "@/components/ui/Button";
@@ -549,8 +549,8 @@ export function ResultPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useGSAP(
-    () => {
+  useLazyGSAP(
+    (_ctx, _contextSafe, gsap) => {
       const mm = gsap.matchMedia();
       mm.add(MQ.motion, () => {
         // OS allows motion; the site toggle (html[data-motion="off"]) must stop it too.

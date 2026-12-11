@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, useGSAP, isDeepTarget, EASE } from "@/lib/gsap";
+import { useLazyGSAP, isDeepTarget, EASE } from "@/lib/motion";
 import { observeOnce } from "@/lib/inview";
 import { useMotion } from "@/components/providers/MotionProvider";
 
@@ -76,8 +76,8 @@ export default function CountUp({
 
   // Starts when the number (or the card it reveals with) enters the viewport
   // (IntersectionObserver: no layout read on mount).
-  useGSAP(
-    (_ctx, contextSafe) => {
+  useLazyGSAP(
+    (_ctx, contextSafe, gsap) => {
       const el = ref.current;
       if (!el || !contextSafe || !motion || isDeepTarget(el)) return;
       const obj = { v: from };

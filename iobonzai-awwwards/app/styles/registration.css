@@ -60,6 +60,7 @@
 @keyframes register {
   0% {
     transform: translate(var(--dx), var(--dy));
+    visibility: visible;
   }
   92% {
     transform: none;
@@ -71,14 +72,23 @@
   }
 }
 
-/* intro: once per session at load (data-intro=seen skips it), or every load with data-replay. */
+/*
+ * intro: once per session at load (data-intro=seen skips it), or every load with data-replay.
+ * Gate 3 (SPEC §9): the plates must not paint in the first frame, or a plate (a pseudo-element, so
+ * an LCP entry with element null) becomes the LCP candidate instead of the H1 line. So the plates
+ * are visibility: hidden at rest and fill forwards only (not both): during the 0.1 s / 0.16 s
+ * delay nothing of them paints, the text paints first and stays the LCP element; the plates come
+ * in at their offset when the animation starts (keyframe 0 % sets visible) and an equal-size later
+ * paint never replaces an LCP entry.
+ */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="off"]):not([data-intro="seen"]) .reg-title[data-reg="intro"] .reg-line::before,
   :root:not([data-motion="off"]):not([data-intro="seen"]) .reg-title[data-reg="intro"] .reg-line::after,
   :root:not([data-motion="off"]) .reg-title[data-reg="intro"][data-replay] .reg-line::before,
   :root:not([data-motion="off"]) .reg-title[data-reg="intro"][data-replay] .reg-line::after {
     display: block;
-    animation: register var(--dur-intro) var(--ease-out-expo) 0.1s both;
+    visibility: hidden;
+    animation: register var(--dur-intro) var(--ease-out-expo) 0.1s forwards;
   }
   :root:not([data-motion="off"]):not([data-intro="seen"]) .reg-title[data-reg="intro"] .reg-line::after,
   :root:not([data-motion="off"]) .reg-title[data-reg="intro"][data-replay] .reg-line::after {

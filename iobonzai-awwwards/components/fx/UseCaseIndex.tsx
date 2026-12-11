@@ -38,7 +38,7 @@
  */
 import type { getImageProps } from "next/image";
 import { useEffect, useRef, type CSSProperties } from "react";
-import { gsap, useIdleGSAP, motionAllowed, MQ, EASE } from "@/lib/gsap";
+import { useIdleGSAP, motionAllowed, MQ, EASE } from "@/lib/motion";
 import Figure from "@/components/ui/Figure";
 import Icon from "@/components/ui/Icon";
 import PickToggle from "@/components/fx/PickToggle";
@@ -228,7 +228,7 @@ export default function UseCaseIndex({ items, picks = true, className = "" }: Pr
 
   // Hover band (≥1024, fine pointer), set up in an idle callback after hydration.
   useIdleGSAP(
-    () => {
+    (_ctx, _contextSafe, gsap) => {
       const el = root.current;
       if (!el) return;
       const mm = gsap.matchMedia();
@@ -323,7 +323,9 @@ export default function UseCaseIndex({ items, picks = true, className = "" }: Pr
                   <span aria-hidden="true" className="fig block max-lg:mt-5">
                     4.{i + 1}
                   </span>
-                  <div className={`uc-kbox fs-index relative mt-3 max-lg:text-[2rem] lg:-ml-[0.15em] lg:overflow-clip ${KBOX_PAD}`}>
+                  {/* overflow-hidden, not clip: same look, but axe treats only hidden as clipping and
+                      otherwise reports the parked night band as the kicker's background. */}
+                  <div className={`uc-kbox fs-index relative mt-3 max-lg:text-[2rem] lg:-ml-[0.15em] lg:overflow-hidden ${KBOX_PAD}`}>
                     <h3 id={`${item.id}-title`}>{item.kicker}</h3>
                     <span aria-hidden="true" className="uc-band absolute inset-0 overflow-clip bg-night">
                       <span className={`uc-dup absolute inset-0 block text-balance text-sand ${KBOX_PAD}`}>{item.kicker}</span>
@@ -374,7 +376,7 @@ export default function UseCaseIndex({ items, picks = true, className = "" }: Pr
               aria-label={ui.useCases.prev}
               aria-disabled="true"
               onClick={() => go(-1)}
-              className="grid size-11 place-items-center border border-(--ui-border) text-(--fg) hover:border-(--fg) aria-disabled:opacity-40"
+              className="grid size-11 place-items-center border border-(--ui-border) text-(--fg) hover:border-(--fg) aria-disabled:border-(--rule) aria-disabled:[&>svg]:opacity-40"
             >
               <Icon name="arrow" className="size-5 rotate-180" />
             </button>
@@ -385,7 +387,7 @@ export default function UseCaseIndex({ items, picks = true, className = "" }: Pr
               aria-label={ui.useCases.next}
               aria-disabled={count < 2 ? "true" : "false"}
               onClick={() => go(1)}
-              className="grid size-11 place-items-center border border-(--ui-border) text-(--fg) hover:border-(--fg) aria-disabled:opacity-40"
+              className="grid size-11 place-items-center border border-(--ui-border) text-(--fg) hover:border-(--fg) aria-disabled:border-(--rule) aria-disabled:[&>svg]:opacity-40"
             >
               <Icon name="arrow" className="size-5" />
             </button>

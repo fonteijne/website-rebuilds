@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { ComponentProps, ComponentPropsWithoutRef, MouseEvent } from "react";
 import type Lenis from "lenis";
 import { focusNewContent, useLenis } from "@/components/providers/SmoothScroll";
-import { prefersReducedMotion } from "@/lib/gsap";
+import { prefersReducedMotion } from "@/lib/motion";
 
 type LinkProps = ComponentProps<typeof Link>;
 

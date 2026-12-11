@@ -47,6 +47,27 @@
     --rule-step: 25ms;
   }
 }
+/*
+ * Short laptop screens (≥1024 wide, ≤850 tall: 1366 × 768, 1280 × 720/800): the H1 size is also
+ * capped at 16svh (never below the 7rem floor; still 3 lines, line 2 indented) and the gaps above
+ * and below the lead tighten, so the primary CTA and the reassurance sit in the first view
+ * (≥ 1440 × 900 unchanged). Deviation from the §2.3 fit table, which only lists widths.
+ */
+@media (min-width: 1024px) and (max-height: 850px) {
+  #top {
+    --fs-mega: clamp(7rem, min(11vw - 0.125rem, 16svh), 9rem);
+    padding-top: calc(var(--header-h) + 28px);
+  }
+  #top .hero-lead-block {
+    margin-top: 24px;
+  }
+  #top .hero-cta-grid {
+    margin-top: 20px;
+  }
+  #top .hero-reassure {
+    margin-top: 12px;
+  }
+}
 #top .hero-rule {
   transform-origin: 50% 0;
 }
@@ -303,7 +324,7 @@
  *   row 6: the layer bar (56 px) with the hub laid over it (cols 3–10)
  *   rows 2 and 7: flexible space (the diagram is centred under the title).
  * First paint = the scattered state the timeline starts from (InRegisterScene): slugs offset by
- * --bx cqw / --by cqh and rotated --br deg, --reg 1 (on the slug list) and --gather 1 (on the hub;
+ * --bx cqw / --by cqh (capped on short stages, see below) and rotated --br deg, --reg 1 (on the slug list) and --gather 1 (on the hub;
  * both on their smallest ancestor, so the per-frame restyle stays small), the bar scaleX(0), the
  * hub at opacity 0, the after-points at opacity 0 and 16 px down. GSAP's inline styles take over.
  * The wrapper clips horizontally at the viewport edges (scattered slugs may leave the grid), with
@@ -372,8 +393,14 @@
   :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs > .slug:nth-child(even) {
     grid-column: 5 / 9;
   }
+  /*
+   * The y offset unit is 1cqh, capped on short stages to (100cqh - 330px) / 50 (it bites below a
+   * ≈ 590 px stage, e.g. 1024 × 600 and 1280 × 650), so the hold keeps slug 1 off the H3 and the
+   * lowest slugs inside the viewport. InRegisterScene's fromY uses the same formula: keep them equal.
+   */
   :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs > .slug {
-    transform: translate(calc(var(--bx) * 1cqw), calc(var(--by) * 1cqh)) rotate(calc(var(--br) * 1deg));
+    transform: translate(calc(var(--bx) * 1cqw), calc(var(--by) * clamp(0px, (100cqh - 330px) / 50, 1cqh)))
+      rotate(calc(var(--br) * 1deg));
   }
   :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .before-points {
     grid-column: 1 / 3;

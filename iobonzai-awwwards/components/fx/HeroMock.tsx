@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { gsap, useGSAP, onIdle } from "@/lib/gsap";
+import { useLazyGSAP, onIdle } from "@/lib/motion";
 import { observeOnce } from "@/lib/inview";
 import { useMotion } from "@/components/providers/MotionProvider";
 import { hero } from "@/lib/content";
@@ -71,8 +71,8 @@ export default function HeroMock() {
   // The model that gets picked in the animation (Anthropic, last item).
   const pickIndex = mock.models.length - 1;
 
-  useGSAP(
-    () => {
+  useLazyGSAP(
+    (_ctx, _contextSafe, gsap) => {
       const el = root.current;
       if (!el) return;
       const q = gsap.utils.selector(el);

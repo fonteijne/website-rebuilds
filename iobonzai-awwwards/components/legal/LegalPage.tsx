@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
-import Script from "next/script";
 import { BtnInner, btnClass } from "@/components/ui/Button";
 import DemoCtaLink from "@/components/ui/DemoCtaLink";
 import HomeLink, { PageLink } from "@/components/ui/HomeLink";
@@ -12,6 +11,7 @@ import Reassurance from "@/components/ui/Reassurance";
 import { cta, demoBand, legalPages, legalUi, site, type LegalSlug } from "@/lib/content";
 import { OG_IMAGE } from "@/lib/seo";
 import { Markdown, outline, parseMarkdown, plainText, type MdBlock, type OutlineItem } from "@/lib/markdown";
+import TocSpy from "@/components/legal/TocSpy";
 
 /** Shared metadata for the legal routes (same shape as /demo and /get-in-touch). */
 export function legalMetadata(slug: LegalSlug): Metadata {
@@ -45,39 +45,12 @@ function splitTitle(blocks: MdBlock[], title: string): { body: MdBlock[]; subtit
   return { body: blocks };
 }
 
-/**
- * The active ToC item (SPEC §5: one IntersectionObserver, no React state, no scroll listener).
- * Plain DOM code run by next/script after load (lazyOnload, on every mount of a legal page, also
- * after a client-side navigation), because this server component cannot hold a client leaf.
- * The observer's root is the top 35 % of the viewport: whenever a heading crosses that line, the
- * last heading above it is the current section, and every ToC link to it gets
- * aria-current="location" (cobalt + indicator bar, app/styles/s-pages.css). It disconnects itself
- * when its page has gone (and a newer legal page replaces it). No-op without IntersectionObserver.
- */
-const TOC_SPY = `(function(){
-var nav=document.querySelector("[data-legal-toc]");
-if(!nav||!("IntersectionObserver" in window))return;
-if(window.__ioLegalToc)window.__ioLegalToc.disconnect();
-var links=[].slice.call(document.querySelectorAll("[data-toc-link]")),heads=[],seen={},current;
-links.forEach(function(a){var id=a.getAttribute("href").slice(1),h=document.getElementById(id);if(h&&!seen[id]){seen[id]=1;heads.push(h)}});
-if(!heads.length)return;
-var io=new IntersectionObserver(function(){
-if(!nav.isConnected){io.disconnect();return}
-var line=innerHeight*.35,id="";
-for(var i=0;i<heads.length;i++){if(heads[i].getBoundingClientRect().top>line)break;id=heads[i].id}
-if(id===current)return;current=id;
-links.forEach(function(a){if(a.getAttribute("href")==="#"+id)a.setAttribute("aria-current","location");else a.removeAttribute("aria-current")});
-},{rootMargin:"0px 0px -65% 0px"});
-heads.forEach(function(h){io.observe(h)});
-window.__ioLegalToc=io;
-})();`;
-
 /** Rule draw-in stagger (--stagger-rule, 40 ms). */
 const ruleStyle = (i: number) => ({ "--i": i, "--stagger": "var(--stagger-rule)" }) as CSSProperties;
 
 /**
  * A legal page (SPEC §5): verbatim Markdown from content/legal/<slug>.md, read at build time (SSG).
- * Server component; no SplitText, no useScrollFx. The only script is the ToC spy above.
+ * Server component; no SplitText, no useScrollFx. The only client leaf is the ToC spy (TocSpy).
  *
  * - Paper. Header: back link, .label eyebrow, the H1 at --fs-legal 300 (static, no plates) and,
  *   where the document's own title differs, its title as subtitle. Grid rules behind the header only.
@@ -150,7 +123,7 @@ export default async function LegalPage({ slug }: { slug: LegalSlug }) {
       <MoreLegal slugs={others} />
       <LegalCta />
 
-      {hasToc ? <Script strategy="lazyOnload" dangerouslySetInnerHTML={{ __html: TOC_SPY }} /> : null}
+      {hasToc ? <TocSpy /> : null}
     </div>
   );
 }
@@ -200,7 +173,7 @@ function Contents({ items }: { items: OutlineItem[] }) {
               <a
                 href={`#${h.id}`}
                 data-toc-link
-                className="legal-toc-link block py-1.5 pl-4 text-[0.9375rem] leading-snug text-(--fg-2) hover:text-(--fg)"
+                className="legal-toc-link flex min-h-11 items-center py-1.5 pl-4 text-[0.9375rem] leading-snug text-(--fg-2) hover:text-(--fg)"
               >
                 {h.text}
               </a>

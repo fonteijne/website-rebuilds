@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { getLenis } from "@/lib/gsap";
+import { getLenis } from "@/lib/motion";
 
 const DESKTOP = "(min-width: 1024px)";
 
@@ -14,9 +14,16 @@ function headerHeight() {
 /**
  * The footer curtain (SPEC §3.9). A leaf inside <footer>: measures on mount and whenever the
  * footer or the window resizes (ResizeObserver + matchMedia), and sets html[data-curtain] when the
- * viewport is ≥1024 and the whole footer fits under the masthead (offsetHeight ≤ innerHeight −
- * header − 24). CSS (chrome.css) then makes <main> an opaque layer above a sticky footer, so the
- * footer is revealed from beneath. No CLS: the footer is off-screen and sticky moves no layout.
+ * viewport is ≥1024, the whole footer fits under the masthead (offsetHeight ≤ innerHeight −
+ * header − 24) and the end of <main> is near. CSS (chrome.css) then makes <main> an opaque layer
+ * above a sticky footer, so the footer is revealed from beneath.
+ *
+ * "Near": the zero-height marker Footer renders between <main> and <footer> is within one viewport
+ * below the screen (IntersectionObserver, rootMargin 100 % at the bottom). A sticky footer sits in
+ * the viewport the whole time (behind <main>), and the Layout Instability API ignores occlusion: any
+ * reflow of the hidden footer (the font swap, a resize) would count as CLS at the top of the page.
+ * Off until near, the footer stays in normal flow, off-screen. It flips while the footer is still
+ * a viewport away, so the switch itself is never visible.
  *
  * Focus (WCAG 2.4.11): while the curtain is on, focus entering the footer scrolls to the document
  * end at once (Lenis immediate, else window.scrollTo), so a focused footer link is never covered.
@@ -30,13 +37,19 @@ export default function FooterCurtain() {
     if (!footer) return;
     const root = document.documentElement;
     const mq = window.matchMedia(DESKTOP);
+    const sentinel = footer.previousElementSibling?.matches("[data-curtain-sentinel]")
+      ? footer.previousElementSibling
+      : null;
+    // No marker (or no IntersectionObserver): the old rule, always near.
+    let near = !sentinel || !("IntersectionObserver" in window);
     let on = false;
     let frame = 0;
 
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const next = mq.matches && footer.offsetHeight <= window.innerHeight - headerHeight() - 24;
+        const next =
+          near && mq.matches && footer.offsetHeight <= window.innerHeight - headerHeight() - 24;
         if (next === on) return;
         on = next;
         root.toggleAttribute("data-curtain", on);
@@ -51,6 +64,18 @@ export default function FooterCurtain() {
     };
 
     measure();
+    const io =
+      sentinel && "IntersectionObserver" in window
+        ? new IntersectionObserver(
+            ([entry]) => {
+              if (entry.isIntersecting === near) return;
+              near = entry.isIntersecting;
+              measure();
+            },
+            { rootMargin: "0px 0px 100% 0px" },
+          )
+        : null;
+    if (sentinel) io?.observe(sentinel);
     const ro = new ResizeObserver(measure);
     ro.observe(footer);
     window.addEventListener("resize", measure);
@@ -58,6 +83,7 @@ export default function FooterCurtain() {
     footer.addEventListener("focusin", onFocusIn);
     return () => {
       cancelAnimationFrame(frame);
+      io?.disconnect();
       ro.disconnect();
       window.removeEventListener("resize", measure);
       mq.removeEventListener("change", measure);

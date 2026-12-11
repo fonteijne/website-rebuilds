@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, type ElementType, type ReactNode } from "react";
-import { gsap, useGSAP, useIdleGSAP, MQ, isDeepTarget } from "@/lib/gsap";
+import { useLayoutEffect, useRef, type ElementType, type ReactNode } from "react";
+import { useIdleGSAP, MQ, isDeepTarget } from "@/lib/motion";
 import { observeOnce } from "@/lib/inview";
 import { useMotion } from "@/components/providers/MotionProvider";
 
@@ -54,17 +54,14 @@ export default function DrawIcons({ as: Tag = "div", children, className }: Prop
 
   // Synchronous, so a deep-linked root isn't hidden until the idle callback. Only a cheap check
   // otherwise; the real setup stays in the idle callback below.
-  useGSAP(
-    () => {
-      const root = ref.current;
-      targetRef.current = isDeepTarget(root);
-      if (root && (targetRef.current || !motion)) root.setAttribute(READY, "");
-    },
-    { scope: ref, dependencies: [motion] },
-  );
+  useLayoutEffect(() => {
+    const root = ref.current;
+    targetRef.current = isDeepTarget(root);
+    if (root && (targetRef.current || !motion)) root.setAttribute(READY, "");
+  }, [motion]);
 
   useIdleGSAP(
-    () => {
+    (_ctx, _contextSafe, gsap) => {
       const root = ref.current;
       if (!root) return;
       const items = gsap.utils.toArray<HTMLElement>("[data-draw-item]", root);

@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { deepTarget, motionAllowed, onIdle } from "@/lib/gsap";
+import { deepTarget, motionAllowed, onIdle } from "@/lib/motion";
 import { observeOnce } from "@/lib/inview";
 import { useMotion } from "@/components/providers/MotionProvider";
 

@@ -3,7 +3,7 @@
 import type Lenis from "lenis";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { gsap, getScrollTrigger, onIdle, setLenis } from "@/lib/gsap";
+import { getScrollTrigger, loadGsap, onIdle, setLenis, type Gsap } from "@/lib/motion";
 import { useMotion } from "@/components/providers/MotionProvider";
 
 const LenisContext = createContext<Lenis | null>(null);
@@ -80,9 +80,9 @@ export function focusNewContent(target: HTMLElement | null) {
  * (CLAUDE.md, darkroomengineering/lenis; gsap-skills: gsap-performance).
  *
  * Site 1's SmoothScroll with these changes (SPEC §3.6):
- * 1. Lenis is loaded lazily (import("lenis") after window.load, then onIdle 1.5 s) and only while
+ * 1. Lenis and GSAP are loaded lazily (import() after window.load, then onIdle 1.5 s) and only while
  *    useMotion() is true; turning motion off destroys it, turning it on creates it again.
- *    lib/gsap's registry (setLenis) wires lenis → ScrollTrigger.update once both exist.
+ *    lib/motion's registry (setLenis) wires lenis → ScrollTrigger.update once both exist.
  * 2. useLenis() returns null until it has loaded.
  * 3. The route-change scroll reset runs in a layout effect, before the View Transition snapshot.
  * Kept: fonts.ready → refresh (only if ScrollTrigger is loaded), the debounced ResizeObserver
@@ -102,14 +102,16 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
     if (!motion) return;
     let alive = true;
     let instance: Lenis | null = null;
+    let ticker: Gsap["ticker"] | null = null;
     let cancelIdle: (() => void) | null = null;
     const tick = (time: number) => instance?.raf(time * 1000);
 
     const create = () => {
       cancelIdle = onIdle(() => {
         cancelIdle = null;
-        import("lenis").then(
-          ({ default: LenisClass }) => {
+        // GSAP (its ticker drives Lenis) comes with Lenis, after load: not part of the first-load JS.
+        Promise.all([import("lenis"), loadGsap()]).then(
+          ([{ default: LenisClass }, { gsap }]) => {
             if (!alive) return;
             instance = new LenisClass({
               autoRaf: false, // driven by gsap.ticker below
@@ -121,8 +123,9 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
               anchors: true,
               stopInertiaOnNavigate: true,
             });
-            gsap.ticker.add(tick);
-            gsap.ticker.lagSmoothing(0);
+            ticker = gsap.ticker;
+            ticker.add(tick);
+            ticker.lagSmoothing(0);
             lenisRef.current = instance;
             setLenis(instance);
             setLenisState(instance);
@@ -140,8 +143,8 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
       window.removeEventListener("load", create);
       cancelIdle?.();
       if (instance) {
-        gsap.ticker.remove(tick);
-        gsap.ticker.lagSmoothing(500, 33);
+        ticker?.remove(tick);
+        ticker?.lagSmoothing(500, 33);
         instance.destroy();
       }
       lenisRef.current = null;

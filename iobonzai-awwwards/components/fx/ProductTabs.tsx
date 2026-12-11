@@ -9,7 +9,11 @@
  *    icons and figures never ship as client JS. This component only owns the tablist, the tabpanel
  *    wrappers and the selection state. React bails out of the panel subtrees on a switch (same
  *    element references), so a switch re-renders three buttons and three wrappers.
- *  - All panels are in the server HTML; inactive ones are parked with the `hidden` attribute.
+ *  - All panels are in the server HTML. Changed: the server does not park inactive panels with
+ *    `hidden` (without JS they would be unreachable, SPEC §7 "No-JS: all content visible"). They
+ *    carry [data-inactive], which hides them only under :root.js (set before first paint, so no
+ *    shift at hydration; s-platform-how.css). Once hydrated, `hidden` parks them as before, which
+ *    also keeps them out of the accessibility tree.
  *  - Roving tabindex, automatic activation, no auto-advance (WCAG 2.2.2).
  *  - Accessible name = the visible tab text ("Bonzai Chat"; the "2.1" index is aria-hidden), and
  *    each tabpanel is labelled by its tab.
@@ -33,7 +37,16 @@
  *    SmoothScroll's ResizeObserver on <body> already runs one debounced idle refresh (only when
  *    ScrollTrigger has been loaded), and Lenis re-measures itself.
  */
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+
+const noop = () => () => {};
+/** false in the server render and during hydration, true after it (one re-render, no effect). */
+const useHydrated = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 
 export type ProductTab = {
   id: string;
@@ -61,6 +74,7 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
   const [selected, setSelected] = useState(0);
   /** Set by the first switch: arms the CSS switch animation (none on page load). */
   const [switched, setSwitched] = useState(false);
+  const hydrated = useHydrated();
 
   const activate = (next: number) => {
     if (next === selected) return;
@@ -153,7 +167,7 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
         />
       </div>
 
-      {/* ---------- panels (all server-rendered; inactive ones parked with `hidden`) ---------- */}
+      {/* ---------- panels (all server-rendered; inactive ones parked: CSS under :root.js, then `hidden`) ---------- */}
       <div data-inview="rise" style={{ "--i": 1 } as CSSProperties} className="mt-10 lg:mt-16">
         {panels.map((panel, i) => (
           <div
@@ -162,7 +176,8 @@ export default function ProductTabs({ tabs, panels, idPrefix, labelledBy, classN
             role="tabpanel"
             aria-labelledby={tabId(tabs[i].id)}
             tabIndex={0}
-            hidden={i !== selected}
+            data-inactive={i !== selected ? "" : undefined}
+            hidden={hydrated && i !== selected}
           >
             {panel}
           </div>

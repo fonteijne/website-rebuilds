@@ -5,7 +5,8 @@ import localFont from "next/font/local";
  * Sources: devDependencies @fontsource-variable/manrope@5.3.2 and @fontsource/geist-mono@5.3.1,
  * latin subset, copied into app/fonts/.
  *
- * - Manrope Variable (wght 200–800): display, text and UI. 24.5 KB.
+ * - Manrope Variable (wght 200–800): display, text and UI. 24.5 KB. Fallback: manrope-fallback
+ *   (metric overrides per weight band, app/globals.css).
  * - Geist Mono 400: labels, indices, running head (single-line nowrap strings only). 9.9 KB.
  *   Its variable is --font-geist-mono (Tailwind's --font-mono theme token points at it).
  * Applied as `${sans.variable} ${mono.variable}` on <html>.
@@ -16,7 +17,11 @@ export const sans = localFont({
   style: "normal",
   display: "swap",
   variable: "--font-manrope",
-  adjustFontFallback: "Arial",
+  // Own fallback faces (app/globals.css, manrope-fallback): several local sources and one face per
+  // weight band, so the swap moves nothing on Linux/Android either (next/font's face was
+  // local(Arial) only).
+  adjustFontFallback: false,
+  fallback: ["manrope-fallback"],
   preload: true,
 });
 

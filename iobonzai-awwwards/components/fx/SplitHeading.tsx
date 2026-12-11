@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, type ElementType, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ElementType, type ReactNode } from "react";
 import type { SplitText } from "gsap/SplitText";
-import { gsap, useGSAP, isDeepTarget, loadSplitText, onIdle, durScale, EASE, STAGGER } from "@/lib/gsap";
+import { useLazyGSAP, isDeepTarget, loadSplitText, onIdle, durScale, EASE, STAGGER } from "@/lib/motion";
 import { useMotion } from "@/components/providers/MotionProvider";
 import { observeOnce } from "@/lib/inview";
 
@@ -43,14 +43,25 @@ export default function SplitHeading({
   const ref = useRef<HTMLElement>(null);
   const motion = useMotion();
 
-  useGSAP(
-    (_ctx, contextSafe) => {
+  /** Deep link into this heading's section at mount (decided once, like DrawIcons). */
+  const deep = useRef(false);
+
+  // No motion or a deep link: visible right at hydration, without waiting for GSAP (lib/motion
+  // loads it after `load` + idle). Reverted on a motion change.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    deep.current = isDeepTarget(el);
+    if (!el || (motion && !deep.current)) return;
+    el.style.opacity = "1";
+    return () => {
+      el.style.removeProperty("opacity");
+    };
+  }, [motion]);
+
+  useLazyGSAP(
+    (_ctx, contextSafe, gsap) => {
       const el = ref.current;
-      if (!el || !contextSafe) return;
-      if (!motion || isDeepTarget(el)) {
-        gsap.set(el, { opacity: 1 });
-        return;
-      }
+      if (!el || !contextSafe || !motion || deep.current) return;
 
       let split: SplitText | undefined;
       let alive = true;

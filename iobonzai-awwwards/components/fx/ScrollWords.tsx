@@ -3,7 +3,7 @@
 /**
  * Adapted from React Bits — ScrollReveal (https://reactbits.dev), via site 1's ScrollWords.
  * Changes: GSAP SplitText words + one scrubbed ScrollTrigger, created through useScrollFx
- * (lib/gsap.ts: idle + lazy ScrollTrigger, motion and FX_LITE gated, reverted on a motion change).
+ * (lib/motion.ts: idle + lazy ScrollTrigger, motion and FX_LITE gated, reverted on a motion change).
  * gsap-skills: gsap-react, gsap-scrolltrigger, gsap-performance.
  *
  * - Only opacity animates (no blur, no rotation, no will-change per word).
@@ -16,7 +16,7 @@
  */
 import { useRef, type ElementType, type ReactNode } from "react";
 import type { SplitText } from "gsap/SplitText";
-import { gsap, useScrollFx, loadSplitText } from "@/lib/gsap";
+import { useScrollFx, loadSplitText } from "@/lib/motion";
 
 type Props = {
   as?: ElementType;
@@ -41,7 +41,7 @@ export default function ScrollWords({
   const ref = useRef<HTMLElement>(null);
 
   useScrollFx(
-    ({ contextSafe }) => {
+    ({ contextSafe, gsap }) => {
       const el = ref.current;
       if (!el) return;
       let split: SplitText | undefined;

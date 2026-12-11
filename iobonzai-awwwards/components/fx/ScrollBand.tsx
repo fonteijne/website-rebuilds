@@ -16,7 +16,7 @@
  * The parent must clip horizontally (overflow: clip); rows are wider than the viewport.
  */
 import { useRef, type ReactNode } from "react";
-import { gsap, useScrollFx, MQ } from "@/lib/gsap";
+import { useScrollFx, MQ } from "@/lib/motion";
 
 type Props = {
   children: ReactNode;
@@ -31,7 +31,7 @@ export default function ScrollBand({ children, className = "", offset = 2, dista
   const ref = useRef<HTMLDivElement>(null);
 
   useScrollFx(
-    () => {
+    ({ gsap }) => {
       const root = ref.current;
       if (!root) return;
       const rows = Array.from(root.querySelectorAll<HTMLElement>("[data-band-row]"));

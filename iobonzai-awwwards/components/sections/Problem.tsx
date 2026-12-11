@@ -11,14 +11,20 @@ import { a11y, problem } from "@/lib/content";
  * Scattered start positions of the six silo slugs in the stage (SPEC §4.3): --bx in cqw, --by in
  * cqh, --br in degrees. Read by the CSS (first paint) and by InRegisterScene's timeline (from the
  * inline style), so they live only here.
+ *
+ * Deviation from the §4.3 table (README): slug 2 {16, -30} → {10, -14}, slug 3 bx -4 → 8, slug 4
+ * bx 22 → 12, slug 5 by 34 → 31, slug 6 by 40 → 28. With the spec values the readable hold
+ * (progress 0 → 0.15) put slug 2 under the toggle, slug 3 over the before-points, slug 4 past the
+ * right edge and slug 6 below the fold at 1024–1920 (slug 5 too on 650–720 px tall screens). On
+ * short stages the cqh unit is capped as well (s-hero-problem.css, InRegisterScene).
  */
 const SCATTER = [
   { bx: -14, by: -22, br: -6 },
-  { bx: 16, by: -30, br: 4 },
-  { bx: -4, by: 6, br: -3 },
-  { bx: 22, by: 12, br: 8 },
-  { bx: -18, by: 34, br: 5 },
-  { bx: 8, by: 40, br: -7 },
+  { bx: 10, by: -14, br: 4 },
+  { bx: 8, by: 6, br: -3 },
+  { bx: 12, by: 12, br: 8 },
+  { bx: -18, by: 31, br: 5 },
+  { bx: 8, by: 28, br: -7 },
 ] as const;
 
 /**
@@ -31,14 +37,17 @@ const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 
 /**
  * No orphan ("AI." alone on a line at 1440): the last two words in a nowrap span. Not a no-break
- * space: SplitText normalises it back to a breakable one.
+ * space: SplitText normalises it back to a breakable one. The space before the span is part of the
+ * preceding text node: as a whitespace-only node of its own it sits exactly at the line break and
+ * Chrome dropped it from the accessible name ("alreadyuse").
  */
 function keepLastWords(text: string) {
   const words = text.split(" ");
   if (words.length < 3) return text;
   return (
     <>
-      {words.slice(0, -2).join(" ")} <span className="whitespace-nowrap">{words.slice(-2).join(" ")}</span>
+      {`${words.slice(0, -2).join(" ")} `}
+      <span className="whitespace-nowrap">{words.slice(-2).join(" ")}</span>
     </>
   );
 }
@@ -117,12 +126,12 @@ export default function Problem() {
               </p>
             </div>
             <p className="mt-5 max-w-[26ch] text-[1.125rem] leading-snug">{stat.label}</p>
-            {/* inline-block + py-3: a ≥ 44 px target; the arrow stays glued to the last word. */}
+            {/* inline-block + 13 px block padding: a ≥ 44 px target (py-3 gave 43); the arrow stays glued to the last word. */}
             <a
               href={stat.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-1 inline-block py-3 text-[0.875rem] leading-snug text-(--fg-2) underline decoration-1 underline-offset-4 hover:text-(--link)"
+              className="mt-1 inline-block py-[0.8125rem] text-[0.875rem] leading-snug text-(--fg-2) underline decoration-1 underline-offset-4 hover:text-(--link)"
             >
               {head(stat.source)}
               <span className="whitespace-nowrap">

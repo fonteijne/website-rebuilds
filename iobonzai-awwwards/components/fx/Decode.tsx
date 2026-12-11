@@ -12,7 +12,7 @@
  * Used only on the 08 chapter label. Keep `text` short and single-line.
  */
 import { useRef } from "react";
-import { gsap, useGSAP, isDeepTarget } from "@/lib/gsap";
+import { useLazyGSAP, isDeepTarget } from "@/lib/motion";
 import { observeOnce } from "@/lib/inview";
 import { useMotion } from "@/components/providers/MotionProvider";
 
@@ -29,8 +29,8 @@ export default function Decode({ text, className = "", duration = 0.6 }: Props) 
   const ref = useRef<HTMLSpanElement>(null);
   const motion = useMotion();
 
-  useGSAP(
-    () => {
+  useLazyGSAP(
+    (_ctx, _contextSafe, gsap) => {
       const el = ref.current;
       if (!el || !motion || isDeepTarget(el)) return;
       let tick: (() => void) | null = null;
