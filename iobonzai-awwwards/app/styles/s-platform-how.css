@@ -1,0 +1,117 @@
+/*
+ * Package B (platform, how it works).
+ * Owned by that package (SPEC §11): keyframes, scroll-driven rules, pseudo-elements and @property
+ * declarations only, with selectors scoped under the section id or the component class.
+ * Imported by app/globals.css.
+ */
+
+/* ------------------------------------------------------------------ */
+/* 02 Platform: ProductTabs switch (SPEC §4.4)                         */
+/* ------------------------------------------------------------------ */
+
+/*
+ * The incoming panel's [data-tab-item] (≤ 6) rise y 24 → 0 with opacity, stagger 60 ms, 0.6 s; the
+ * .tab-sweep bar runs translateX(-100% → 350%) over the figure in 0.9 s. Transform/opacity only.
+ *
+ * No JS restarts these: a panel that goes from `hidden` (display:none) to displayed starts its
+ * descendants' animations anew. [data-switched] (set by the first switch) keeps them off on page
+ * load. `backwards` fill: the start state holds through each stagger delay, and nothing stays
+ * applied after the end (the end state is the element's own resting style).
+ * Reduced motion / html[data-motion=off] / no JS: no rule matches → an instant swap.
+ */
+@keyframes tab-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes tab-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(350%);
+  }
+}
+
+/* Resting state: parked just left of the plate (the plate clips it), so it is never visible at rest. */
+.product-tabs .tab-sweep {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 30%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent);
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root.js:not([data-motion="off"]) .product-tabs[data-switched] [role="tabpanel"] [data-tab-item] {
+    animation: tab-item-in 0.6s var(--ease-out-expo) backwards;
+    animation-delay: calc(var(--tab-i, 0) * var(--stagger-item, 60ms));
+  }
+  :root.js:not([data-motion="off"]) .product-tabs[data-switched] [role="tabpanel"] .tab-sweep {
+    animation: tab-sweep 0.9s var(--ease-out-expo);
+  }
+  /*
+   * No :focus-within override here: switching animation-name back after blur would replay the
+   * rise. The whole entrance is over in ≤ 0.9 s, and focus lands on the (static) panel itself.
+   */
+}
+
+/* Phones: durations × 0.8 (SPEC §2.6). */
+@media (prefers-reduced-motion: no-preference) and (max-width: 639px) {
+  :root.js:not([data-motion="off"]) .product-tabs[data-switched] [role="tabpanel"] [data-tab-item] {
+    animation-duration: 0.48s;
+  }
+  :root.js:not([data-motion="off"]) .product-tabs[data-switched] [role="tabpanel"] .tab-sweep {
+    animation-duration: 0.72s;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* 03 How it works: step fills (SPEC §4.5)                             */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Each step's sky fill runs on its own view() timeline (the fill element is the subject; no
+ * ancestor may be a scroll container, so the tracks never get overflow: hidden).
+ * Resting state = full (scale 1): reduced motion, the site toggle, NEXT_PUBLIC_FX=lite and browsers
+ * without scroll-driven animations all show full fills. 0 JS, compositor only.
+ *
+ * - Below 1024 (vertical line on the left edge, scaleY): entry 20% → cover 50%, per spec.
+ * - ≥1024 (horizontal, scaleX): the three tracks sit on one row, so each starts a little later
+ *   (--step 0/1/2) and the row reads as one left-to-right progress line.
+ */
+@keyframes step-fill-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes step-fill-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+#how-it-works .step-fill-x {
+  transform-origin: 0 50%;
+}
+#how-it-works .step-fill-y {
+  transform-origin: 50% 0;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) #how-it-works .step-fill-y {
+      animation: step-fill-y linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 50%;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #how-it-works .step-fill-x {
+      animation: step-fill-x linear both;
+      animation-timeline: view();
+      animation-range: cover calc(15% + var(--step, 0) * 12%) cover calc(40% + var(--step, 0) * 12%);
+    }
+  }
+}

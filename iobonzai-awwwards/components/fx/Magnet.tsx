@@ -1,0 +1,78 @@
+"use client";
+
+/**
+ * Adapted from React Bits — Magnet (https://reactbits.dev), via site 1. Changes: gsap.quickTo
+ * instead of React state per pointermove (gsap-skills: gsap-performance, gsap-react); only on a
+ * fine hover pointer with motion allowed (OS + site toggle) — elsewhere a plain wrapper. The
+ * wrapper's rect is cached (measured on pointerenter of the padded zone, on scroll and on resize)
+ * instead of read on every move, so a move costs no layout.
+ */
+import { useRef, type ReactNode } from "react";
+import { gsap, useGSAP, MQ } from "@/lib/gsap";
+import { useMotion } from "@/components/providers/MotionProvider";
+
+type Props = {
+  children: ReactNode;
+  /** Extra reach around the element in px where the pull starts. */
+  padding?: number;
+  /** Divider of the pointer offset: higher = weaker pull (≥ 3 keeps the target inside the hit area). */
+  strength?: number;
+  className?: string;
+};
+
+export default function Magnet({ children, padding = 80, strength = 3, className = "" }: Props) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const motion = useMotion();
+
+  useGSAP(
+    () => {
+      if (!motion) return;
+      const mm = gsap.matchMedia();
+      mm.add(MQ.fine, () => {
+        const el = wrap.current;
+        if (!el || !inner.current) return;
+        const xTo = gsap.quickTo(inner.current, "x", { duration: 0.5, ease: "power3" });
+        const yTo = gsap.quickTo(inner.current, "y", { duration: 0.5, ease: "power3" });
+        let rect: DOMRect | null = null;
+        let active = false;
+        const measure = () => {
+          rect = el.getBoundingClientRect();
+        };
+        const invalidate = () => {
+          rect = null;
+        };
+        const onMove = (e: PointerEvent) => {
+          if (!rect) measure();
+          const r = rect!;
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const inside =
+            Math.abs(cx - e.clientX) < r.width / 2 + padding && Math.abs(cy - e.clientY) < r.height / 2 + padding;
+          if (!inside && !active) return; // far away and already at rest: no writes
+          active = inside;
+          xTo(inside ? (e.clientX - cx) / strength : 0);
+          yTo(inside ? (e.clientY - cy) / strength : 0);
+        };
+        el.addEventListener("pointerenter", measure);
+        window.addEventListener("pointermove", onMove, { passive: true });
+        window.addEventListener("scroll", invalidate, { passive: true });
+        window.addEventListener("resize", invalidate);
+        return () => {
+          el.removeEventListener("pointerenter", measure);
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("scroll", invalidate);
+          window.removeEventListener("resize", invalidate);
+        };
+      });
+      return () => mm.revert();
+    },
+    { scope: wrap, dependencies: [padding, strength, motion], revertOnUpdate: true },
+  );
+
+  return (
+    <div ref={wrap} className={`relative inline-block ${className}`}>
+      <div ref={inner}>{children}</div>
+    </div>
+  );
+}

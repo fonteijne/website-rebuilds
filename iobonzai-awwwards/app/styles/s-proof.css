@@ -1,0 +1,150 @@
+/*
+ * Package D (06 models, 07 why, 08 security, 09 built by iO).
+ * Owned by that package (SPEC §11): keyframes, scroll-driven rules, pseudo-elements and @property
+ * declarations only, with selectors scoped under the section id or the component class.
+ * Imported by app/globals.css (unlayered, so these rules win over Tailwind utilities).
+ *
+ * 06, 08 and 09 need nothing here: their reveals are the shared [data-inview] vocabulary
+ * (inview.css), DrawIcons, Decode, ScrollWords and the AssemblingMark (registration.css).
+ */
+
+/* ------------------------------------------------------------------ */
+/* 07 Why: the thumb-index sheets (SPEC §4.10)                         */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Sticky stack: only ≥1024 with ≥ 48rem of height (MQ.sheets) and fxl (motion allowed, not
+ * FX_LITE). Everywhere else the markup is a plain stack (Tailwind in Why.tsx): label above the
+ * title, 4:3 image plate.
+ *
+ * Geometry (4 sheets, n = 0–3):
+ * - sheet n sticks at  T(n) = header + 24px + n × 44px, so every covered sheet keeps its 44 px tab
+ *   strip in view above the next one;
+ * - every sheet is  H = min(600px, 100svh − header − 24px − 3 × 44px − 24px)  tall, so even the last
+ *   one ends 24 px above the viewport bottom: nothing is ever clipped. Below 48rem of height the
+ *   stack is off (at 768 px H is 516 px, room for the tallest sheet's text at 1024 px wide);
+ * - sheet n has margin-bottom (3 − n) × 44px. A sticky box keeps its margin box inside the <ol>, so
+ *   all four release at the same scroll position (when the last sheet arrives) and leave as one
+ *   stack; the next sheet's margin-top takes the same amount back, so the in-flow gap between
+ *   sheets is a constant --sheet-gap (reading time before the next sheet starts to cover).
+ */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (min-height: 48rem) {
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai {
+    --sheet-h: min(600px, calc(100svh - var(--header-h) - 24px - 3 * 44px - 24px));
+    --sheet-gap: max(9rem, 22svh);
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheets {
+    gap: 0;
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet {
+    position: sticky;
+    top: calc(var(--header-h) + 24px + var(--n) * 44px);
+    height: var(--sheet-h);
+    margin-bottom: calc((3 - var(--n)) * 44px);
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet + .why-sheet {
+    margin-top: calc(var(--sheet-gap) - (4 - var(--n)) * 44px);
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  /* The 44 px tab strip, flush with the sheet's top edge, its rule from edge to edge. */
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-strip {
+    flex: none;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+    height: 44px;
+    margin-inline: -40px;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--rule);
+  }
+  /* The thumb tab: night with a sand label (17.07:1), in cols 3n+1 – 3n+3. */
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-tab {
+    grid-row: 1;
+    grid-column: 1 / span 3;
+    display: flex;
+    align-items: center;
+    margin-top: -1px; /* over the sheet's top border: the tab reads as part of the edge */
+    padding-inline: 16px;
+    background: var(--color-night);
+    color: var(--color-sand);
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(2) .why-tab {
+    grid-column: 4 / span 3;
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(3) .why-tab {
+    grid-column: 7 / span 3;
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(4) .why-tab {
+    grid-column: 10 / span 3;
+  }
+
+  /* Body: text left, the figure fills the rest of the sheet's height (no 4:3 box). */
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-body {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    padding-top: 32px;
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-fig {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-frame {
+    flex: 1;
+    min-height: 0;
+  }
+  :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-plate {
+    aspect-ratio: auto;
+    height: 100%;
+  }
+}
+
+/*
+ * A covered sheet steps back: scale 1 → 0.985 (transform only, origin top centre, so its tab
+ * strip stays in line) while the NEXT sheet enters the viewport (its named view timeline,
+ * entry 0% → entry 100%; timeline-scope on the <ol> lets the previous sibling see it). Not the
+ * sheet's own view() exit range: Chromium computes a view timeline from the stuck (sticky-offset)
+ * position, so a stuck sheet's own timeline does not move until the whole stack leaves. The last
+ * sheet is never covered. fill both: it stays at 0.985 while covered and returns on the way back.
+ */
+@keyframes why-covered {
+  to {
+    transform: scale(0.985);
+  }
+}
+@supports (animation-timeline: view()) and (timeline-scope: --a) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (min-height: 48rem) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheets {
+      timeline-scope: --why-2, --why-3, --why-4;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(2) {
+      view-timeline: --why-2 block;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(3) {
+      view-timeline: --why-3 block;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(4) {
+      view-timeline: --why-4 block;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:not(:last-child) .why-card {
+      transform-origin: 50% 0;
+      animation: why-covered linear both;
+      animation-range: entry 0% entry 100%;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(1) .why-card {
+      animation-timeline: --why-2;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(2) .why-card {
+      animation-timeline: --why-3;
+    }
+    :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(3) .why-card {
+      animation-timeline: --why-4;
+    }
+  }
+}

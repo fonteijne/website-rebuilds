@@ -1,0 +1,781 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+/* Foundation (shared systems). */
+@import "./styles/inview.css";
+@import "./styles/registration.css";
+@import "./styles/chrome.css";
+
+/* One file per section package (A–F): keyframes, scroll-driven rules, pseudo-elements, @property. */
+@import "./styles/s-hero-problem.css";
+@import "./styles/s-platform-how.css";
+@import "./styles/s-usecases-band.css";
+@import "./styles/s-proof.css";
+@import "./styles/s-faq-final-forms.css";
+@import "./styles/s-pages.css";
+
+/*
+ * iO Bonzai — "In Register" (SPEC §2). Light-first Swiss journal on sand paper: a visible
+ * 12-column grid, mono labels, square plates, cobalt as the only spot colour ("cobalt = act").
+ * Brand tokens verbatim from site 1; additions: white and one functional colour, error.
+ */
+@theme {
+  --color-night: #00000f;
+  --color-ink: #1d1d28;
+  --color-ink-2: #14141f;
+  --color-deep: #000071;
+  --color-cobalt: #0000d2;
+  --color-cobalt-bright: #2a2aff;
+  --color-blush: #dcc8c2;
+  --color-sand: #ebe8e3;
+  --color-sky: #aecef8;
+  --color-cyan: #8fe0ff;
+  --color-mauve: #6e6469;
+  --color-steel: #98a1af;
+  --color-slate: #393f52;
+  --color-white: #ffffff;
+  /* Functional: errors on light surfaces only, always with an icon and text (6.35:1 on sand). */
+  --color-error: #a4161a;
+
+  /* next/font/local variables (app/fonts.ts). Mono is --font-geist-mono, not --font-mono: the
+     theme variable below would otherwise reference itself. */
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-brand: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --radius-pill: 999px;
+}
+
+/* Registered properties (SPEC §3.12): only the problem scene and AssemblingMark animate these. */
+@property --gather {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --reg {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * Variants (SPEC §2.7):
+ *   js:  only while JS runs (initial hidden states must sit behind it; 4 s failsafe in the layout).
+ *   fx:  all motion: OS allows it and the site toggle is not off.
+ *   fxl: scroll-linked effects and sticky scenes: fx and not the NEXT_PUBLIC_FX=lite kill switch.
+ * Plain CSS uses the same selectors. Scroll-driven rules also go in @supports (animation-timeline: view()),
+ * with the `animation` shorthand first and `animation-timeline` after it.
+ */
+@custom-variant js (:root.js &);
+@custom-variant fx {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]) & {
+      @slot;
+    }
+  }
+}
+@custom-variant fxl {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) & {
+      @slot;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Tokens                                                              */
+/* ------------------------------------------------------------------ */
+
+:root {
+  /* Grid (SPEC §2.4): 4 / 8 / 12 columns. */
+  --cols: 4;
+  --margin: 20px;
+  --gutter: 16px;
+  /* One column of the grid the element sits in (use inside a full-width grid child). */
+  --col: calc((100% - (var(--cols) - 1) * var(--gutter)) / var(--cols));
+
+  /* Spacing (8 px base). */
+  --space-section: clamp(6rem, 4rem + 8vw, 12rem);
+  --space-block: clamp(3rem, 2rem + 4vw, 6rem);
+
+  /* Header. */
+  --header-h: 56px;
+
+  /* Motion (mirrored in lib/gsap.ts DUR / STAGGER). */
+  --dur-ui: 0.3s;
+  --dur-reveal: 0.9s;
+  --dur-panel: 0.7s;
+  --dur-intro: 1s;
+  --stagger-line: 80ms;
+  --stagger-item: 60ms;
+  --stagger-rule: 40ms;
+
+  /* z-layers (SPEC §2.5). */
+  --z-plate: -1;
+  --z-footer: 0;
+  --z-main: 1;
+  --z-sticky: 10;
+  --z-header: 50;
+  --z-contents: 55;
+  --z-menu: 60;
+  --z-cursor: 70;
+  --z-skip: 100;
+
+  /* Type scale (SPEC §2.3). Sizes only; the .fs-* classes add lh / tracking / weight. */
+  --fs-mega: clamp(2.5rem, 15vw - 0.5rem, 7rem);
+  --fs-page: clamp(2.75rem, 1rem + 5.6vw, 7rem);
+  --fs-legal: clamp(2.5rem, 1rem + 4.5vw, 5.5rem);
+  --fs-numeral: clamp(4.5rem, 2rem + 12vw, 13rem);
+  --fs-h2: clamp(2.25rem, 1.2rem + 4.4vw, 5.5rem);
+  --fs-statement: clamp(2.25rem, 1rem + 5vw, 6rem);
+  --fs-index: clamp(2rem, 1rem + 4.2vw, 5.25rem);
+  --fs-h3: clamp(1.375rem, 1.1rem + 1vw, 2rem);
+  --fs-lead: clamp(1.0625rem, 0.95rem + 0.45vw, 1.375rem);
+  --fs-body: 1rem;
+  --fs-small: 0.875rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --cols: 8;
+    --margin: 32px;
+    --gutter: 20px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --cols: 12;
+    --margin: clamp(32px, 3.33vw, 64px);
+    --gutter: 24px;
+    --header-h: 72px;
+    --fs-mega: clamp(7rem, 11vw - 0.125rem, 9rem);
+    --fs-body: 1.0625rem;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Surfaces (SPEC §2.2)                                                */
+/* ------------------------------------------------------------------ */
+
+/* In @layer base, so Tailwind utilities (bg-*, text-*) on the same element still win. */
+@layer base {
+  /* paper is also the default outside any section. */
+  :root,
+  [data-surface="paper"] {
+    --bg: var(--color-sand);
+    --fg: var(--color-night);
+    --fg-2: var(--color-slate);
+    --fg-3: var(--color-mauve);
+    --link: var(--color-cobalt);
+    --accent: var(--color-cobalt);
+    --rule: rgb(0 0 15 / 0.12);
+    --ui-border: var(--color-mauve);
+    --focus: var(--color-cobalt);
+    --btn-bg: var(--color-cobalt);
+    --btn-fg: var(--color-white);
+    --plate-a: var(--color-cobalt);
+    --plate-b: var(--color-sky);
+  }
+  [data-surface="tint"] {
+    --bg: var(--color-blush);
+    --fg: var(--color-night);
+    --fg-2: var(--color-slate);
+    --fg-3: var(--color-slate);
+    --link: var(--color-cobalt);
+    --accent: var(--color-cobalt);
+    --rule: rgb(0 0 15 / 0.14);
+    --ui-border: var(--color-slate);
+    --focus: var(--color-cobalt);
+    --btn-bg: var(--color-cobalt);
+    --btn-fg: var(--color-white);
+    --plate-a: var(--color-cobalt);
+    --plate-b: var(--color-sky);
+  }
+  [data-surface="plate"] {
+    --bg: var(--color-night);
+    --fg: var(--color-sand);
+    --fg-2: var(--color-steel);
+    --fg-3: var(--color-steel);
+    --link: var(--color-sky);
+    --accent: var(--color-cyan);
+    --rule: rgb(235 232 227 / 0.14);
+    --ui-border: var(--color-steel);
+    --focus: var(--color-sky);
+    --btn-bg: var(--color-cobalt);
+    --btn-fg: var(--color-white);
+    --plate-a: var(--color-cyan);
+    --plate-b: var(--color-blush);
+  }
+  [data-surface="plate"][data-raised] {
+    --bg: var(--color-ink-2);
+  }
+  [data-surface="deep"] {
+    --bg: var(--color-deep);
+    --fg: var(--color-sand);
+    --fg-2: var(--color-steel);
+    --fg-3: var(--color-steel);
+    --link: var(--color-sky);
+    --accent: var(--color-cyan);
+    --rule: rgb(235 232 227 / 0.14);
+    --ui-border: var(--color-steel);
+    --focus: var(--color-sky);
+    --btn-bg: var(--color-cobalt);
+    --btn-fg: var(--color-white);
+    --plate-a: var(--color-cyan);
+    --plate-b: var(--color-blush);
+  }
+  [data-surface="spot"] {
+    --bg: var(--color-cobalt);
+    --fg: var(--color-white);
+    --fg-2: rgb(255 255 255 / 0.75);
+    --fg-3: rgb(255 255 255 / 0.75);
+    --link: var(--color-cyan);
+    --accent: var(--color-cyan);
+    --rule: rgb(255 255 255 / 0.2);
+    --ui-border: var(--color-white);
+    --focus: var(--color-white);
+    --btn-bg: var(--color-white);
+    --btn-fg: var(--color-cobalt);
+    --plate-a: var(--color-cyan);
+    --plate-b: var(--color-blush);
+  }
+  [data-surface] {
+    background: var(--bg);
+    color: var(--fg);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Base (site 1's kept rules + this site's type)                       */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  html {
+    background: var(--color-sand);
+    color: var(--color-night);
+    color-scheme: light;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    /* Anchors and focused elements stay clear of the fixed masthead (also without Lenis; WCAG 2.4.11). */
+    scroll-padding-top: calc(var(--header-h) + 16px);
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    font-synthesis: none;
+    overflow-x: clip;
+  }
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: var(--color-cobalt);
+    color: var(--color-white);
+  }
+  [data-surface="spot"] ::selection,
+  [data-surface="spot"]::selection {
+    background: var(--color-white);
+    color: var(--color-cobalt);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+  /*
+   * Open mobile menu: lock the page behind it. With motion Lenis also stops; without Lenis this
+   * rule is the lock (Masthead toggles data-menu-open).
+   */
+  html[data-menu-open] {
+    overflow: clip;
+  }
+  /* iOS zooms into inputs below 16px. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Components: grid, type, labels, gradients, buttons                  */
+/* ------------------------------------------------------------------ */
+
+@layer components {
+  /* ---------- grid (SPEC §2.4) ---------- */
+  .page-grid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    column-gap: var(--gutter);
+    width: 100%;
+    max-width: calc(1600px + 2 * var(--margin));
+    margin-inline: auto;
+    padding-inline: var(--margin);
+  }
+  /* The visible grid: an aria-hidden absolute layer per chapter (parent: relative). Painted once, static. */
+  .grid-rules {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: max(var(--margin), calc((100% - 1600px) / 2));
+    pointer-events: none;
+    background-image: linear-gradient(to right, var(--rule) 1px, transparent 1px);
+    background-size: calc((100% + var(--gutter)) / var(--cols)) 100%;
+    border-right: 1px solid var(--rule);
+  }
+  @media (max-width: 767px) {
+    .grid-rules {
+      opacity: 0.5;
+    }
+  }
+  .section-pad {
+    padding-block: var(--space-section);
+  }
+
+  /* ---------- type scale (SPEC §2.3) ---------- */
+  .fs-mega {
+    font-size: var(--fs-mega);
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+    font-weight: 300;
+  }
+  .fs-page {
+    font-size: var(--fs-page);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+    font-weight: 300;
+  }
+  .fs-legal {
+    font-size: var(--fs-legal);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    font-weight: 300;
+  }
+  .fs-numeral,
+  .chapter-numeral {
+    font-size: var(--fs-numeral);
+    line-height: 0.8;
+    letter-spacing: -0.06em;
+    font-weight: 200;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  /* The opener's numeral: 4.5rem inline above the H2 below 1024. */
+  .chapter-numeral {
+    font-size: 4.5rem;
+  }
+  @media (min-width: 1024px) {
+    .chapter-numeral {
+      font-size: var(--fs-numeral);
+    }
+  }
+  .fs-h2 {
+    font-size: var(--fs-h2);
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    font-weight: 300;
+    max-width: 18ch;
+  }
+  .fs-statement {
+    font-size: var(--fs-statement);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    font-weight: 300;
+  }
+  .fs-index {
+    font-size: var(--fs-index);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    font-weight: 300;
+  }
+  .fs-h3 {
+    font-size: var(--fs-h3);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    font-weight: 600;
+  }
+  .fs-lead {
+    font-size: var(--fs-lead);
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+    font-weight: 400;
+    max-width: 52ch;
+  }
+  .fs-body {
+    font-size: var(--fs-body);
+    line-height: 1.6;
+    max-width: 66ch;
+  }
+  .fs-small {
+    font-size: var(--fs-small);
+    line-height: 1.5;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  /*
+   * Mono labels (Geist Mono 400). Mono swap rule (SPEC §2.1): single line, nowrap, fixed 1rem line
+   * box, so a font swap can change width but never height. Only short strings that fit at 320.
+   */
+  .label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 400;
+    white-space: nowrap;
+    color: var(--fg-3);
+  }
+  @media (max-width: 359px) {
+    .label {
+      font-size: 0.6875rem;
+      letter-spacing: 0.04em;
+    }
+  }
+  .fig {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 400;
+    white-space: nowrap;
+    color: var(--fg-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- heading gradients (SPEC §2.2) ---------- */
+  /* Deep → cobalt on paper and tint (both stops ≥ 6.78:1). */
+  .ink-gradient {
+    background-image: linear-gradient(180deg, var(--color-deep), var(--color-cobalt));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    /* background-clip:text clips descenders (g, y) on the last line without this. */
+    padding-bottom: 0.1em;
+    margin-bottom: -0.1em;
+  }
+  /* White → blush on plate, deep and spot (site 1). */
+  .text-gradient {
+    background-image: linear-gradient(to right, #ffffff 0%, var(--color-blush) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    padding-bottom: 0.1em;
+    margin-bottom: -0.1em;
+  }
+  /* SplitText wraps lines in their own boxes: give each line the gradient (site 1). */
+  .text-gradient:has(.split-line),
+  .ink-gradient:has(.split-line) {
+    background-image: none;
+    color: inherit;
+  }
+  .text-gradient .split-line {
+    background-image: linear-gradient(to right, #ffffff 0%, var(--color-blush) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .ink-gradient .split-line {
+    background-image: linear-gradient(180deg, var(--color-deep), var(--color-cobalt));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* ---------- text roll (buttons, nav labels; SPEC §3.12) ---------- */
+  /* Two stacked copies in a clipping box; the second is aria-hidden. Padding keeps descenders.
+     overflow: hidden, not clip: axe (Lighthouse) only treats a hidden overflow as clipping, and
+     scored the parked copy as visible text over the masthead (white on sand). */
+  .roll,
+  .btn-roll {
+    display: inline-grid;
+    overflow: hidden;
+    padding-block: 0.2em;
+    margin-block: -0.2em;
+  }
+  .roll > *,
+  .btn-roll > * {
+    grid-area: 1 / 1;
+    transition: transform 0.35s var(--ease-out-expo);
+  }
+  .roll > :last-child,
+  .btn-roll > :last-child {
+    transform: translateY(calc(100% + 0.4em));
+  }
+  @media (hover: hover) {
+    :is(a, button, .roll-host):hover .roll > :first-child,
+    .btn:hover .btn-roll > :first-child {
+      transform: translateY(calc(-100% - 0.4em));
+    }
+    :is(a, button, .roll-host):hover .roll > :last-child,
+    .btn:hover .btn-roll > :last-child {
+      transform: none;
+    }
+  }
+  :is(a, button, .roll-host):focus-visible .roll > :first-child,
+  .btn:focus-visible .btn-roll > :first-child {
+    transform: translateY(calc(-100% - 0.4em));
+  }
+  :is(a, button, .roll-host):focus-visible .roll > :last-child,
+  .btn:focus-visible .btn-roll > :last-child {
+    transform: none;
+  }
+
+  /* ---------- buttons (SPEC §3.12): pill CTAs, square everything else ---------- */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-height: 52px;
+    padding: 0 1.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.2s var(--ease-brand);
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn-md {
+    min-height: 48px;
+    padding-inline: 1.375rem;
+  }
+  .btn-compact {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: 0.9375rem;
+  }
+  @media (min-width: 400px) {
+    .btn-compact {
+      font-size: 1rem;
+    }
+  }
+  .btn-primary {
+    background: var(--btn-bg);
+    color: var(--btn-fg);
+  }
+  .btn-outline {
+    border-color: var(--ui-border);
+    color: var(--fg);
+    background: transparent;
+  }
+  /* Text button: 44 px target, underline drawn by ::after (scaleX). */
+  .btn-text {
+    min-height: 44px;
+    padding: 0;
+    border-radius: 0;
+    color: var(--fg);
+    background: transparent;
+  }
+  .btn-text::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    height: 1px;
+    background: currentColor;
+    transform-origin: 0 50%;
+  }
+  .btn .btn-arrow {
+    transition: transform 0.35s var(--ease-out-expo);
+  }
+  @media (hover: hover) {
+    .btn:hover .btn-arrow {
+      transform: translateX(4px);
+    }
+    .btn-text:hover::after {
+      animation: btn-line 0.35s var(--ease-out-expo);
+    }
+  }
+  .btn:focus-visible .btn-arrow {
+    transform: translateX(4px);
+  }
+  .btn-text:focus-visible::after {
+    animation: btn-line 0.35s var(--ease-out-expo);
+  }
+  @keyframes btn-line {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  /* ---------- print marks (components/ui/Marks.tsx) ---------- */
+  .mark {
+    color: color-mix(in srgb, var(--fg) 40%, transparent);
+  }
+  .crop-marks {
+    position: absolute;
+    inset: -8px;
+    pointer-events: none;
+  }
+  .crop-marks > span {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 0 solid currentColor;
+  }
+  .crop-marks > span:nth-child(1) {
+    top: -12px;
+    left: -12px;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+  }
+  .crop-marks > span:nth-child(2) {
+    top: -12px;
+    right: -12px;
+    border-left-width: 1px;
+    border-bottom-width: 1px;
+  }
+  .crop-marks > span:nth-child(3) {
+    bottom: -12px;
+    left: -12px;
+    border-right-width: 1px;
+    border-top-width: 1px;
+  }
+  .crop-marks > span:nth-child(4) {
+    bottom: -12px;
+    right: -12px;
+    border-left-width: 1px;
+    border-top-width: 1px;
+  }
+
+  /* ---------- logos as masks (components/ui/MaskLogo.tsx) ---------- */
+  .mask-logo {
+    display: inline-block;
+    /* min-width 0: a grid/flex item's automatic minimum would otherwise follow the aspect ratio past max-width. */
+    min-width: 0;
+    max-width: 100%;
+    background: currentColor;
+    -webkit-mask: var(--logo-src) center / contain no-repeat;
+    mask: var(--logo-src) center / contain no-repeat;
+  }
+
+  /* ---------- figure plates (components/ui/Figure.tsx) ---------- */
+  .fig-plate {
+    border-radius: 0;
+  }
+}
+
+/* SplitText line masks: keep descenders (g, j, y) visible (SPEC §3.12). */
+.split-line {
+  padding-block: 0.1em;
+  margin-block: -0.1em;
+}
+/*
+ * Masked lines (mask: "lines"): the mask (class split-line-mask) takes the negative margins, so it
+ * clips the line's padded box, and the heading lays the masks out as a flex column so adjacent
+ * negative margins add up instead of collapsing. Otherwise each split heading grew by 0.1em per
+ * line break and moved the page below it (a layout shift while the heading enters the view).
+ */
+[data-split]:has(> .split-line-mask) {
+  display: flex;
+  flex-direction: column;
+}
+.split-line-mask {
+  margin-block: -0.1em;
+}
+.split-line-mask > .split-line {
+  margin-block: 0;
+}
+
+/*
+ * SplitHeading: hidden only while JS runs, with motion, until it is split (or shown on a failed
+ * load). opacity, not visibility: it stays in the tab and screen-reader order.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root.js:not([data-motion="off"]) [data-split] {
+    opacity: 0;
+  }
+  /* Deep links at load: the target shows at once until hydration (components check isDeepTarget at mount). */
+  :root.js:not([data-fx]) :target:not(main) [data-split],
+  :root.js:not([data-fx]) [data-split]:target {
+    opacity: 1;
+  }
+  /*
+   * DrawIcons (security): the root waits hidden until the idle setup has armed it
+   * (data-draw-ready); then items and strokes wait in their start state while armed.
+   */
+  :root.js:not([data-motion="off"]) [data-draw-root]:not([data-draw-ready]) {
+    opacity: 0;
+  }
+}
+[data-draw-armed] [data-draw-item]:not([data-drawn]) {
+  opacity: 0;
+  transform: translateY(22px);
+}
+[data-draw-armed] [data-draw-item]:not([data-drawn]) [data-draw-line] {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+@media (max-width: 639px) {
+  [data-draw-armed] [data-draw-item]:not([data-drawn]) {
+    transform: translateY(14px);
+  }
+}
+
+/* FAQ: native <details>; the answer fades in (no height animation). Site 1. */
+@keyframes faq-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+}
+details[open] > .faq-body {
+  animation: faq-in 0.3s var(--ease-out-expo);
+}
+
+/*
+ * Reduced motion and the site toggle (html[data-motion="off"]): no transitions or animations at
+ * all (site 1's block; not a 0.01ms transition on `all`, which made every style change a running
+ * transition). Nothing listens for transitionend. View Transition pseudos are not matched by `*`
+ * (they get their own 150 ms crossfade in chrome.css).
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-motion="off"] *,
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

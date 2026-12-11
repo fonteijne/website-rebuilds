@@ -1,0 +1,96 @@
+/*
+ * One-shot reveals (SPEC §3.7). Vocabulary for [data-inview]; InViewRoot (one IntersectionObserver)
+ * sets [data-in] when the element enters. 0 JS per section.
+ *
+ *   data-inview="rise"    opacity 0 + translateY(24px) (16px below 640) → none. :focus-within shows it at once.
+ *   data-inview="mask"    the element clips (overflow: clip); its [data-mask] child translateY(105%) → 0.
+ *   data-inview="rule"    scaleX(0), origin left → 1.
+ *   data-inview="rule-y"  scaleY(0), origin top → 1.
+ *   data-inview="wipe"    the element clips; its [data-mask] child translateX(-101%) → 0.
+ *   data-inview="gather"  --gather 1 → 0 over 1.2 s (AssemblingMark enter mode).
+ *
+ * Stagger: style={{ "--i": n }} (server-side), optional --stagger (default 60ms):
+ * transition-delay = var(--i) × var(--stagger).
+ *
+ * The hidden states apply only under :root.js + motion (fx) + :not([data-in]); without JS, with
+ * reduced motion or the site toggle off, everything is in its final (resting) state. Hidden text
+ * stays in the accessibility tree (opacity/clip/transform only).
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Transitions (also after data-in flips). */
+  :root:not([data-motion="off"]) :is([data-inview="rise"], [data-inview="rule"], [data-inview="rule-y"]),
+  :root:not([data-motion="off"]) :is([data-inview="mask"], [data-inview="wipe"]) > [data-mask] {
+    transition:
+      transform var(--dur-reveal) var(--ease-out-expo),
+      opacity var(--dur-reveal) var(--ease-out-expo);
+    transition-delay: calc(var(--i, 0) * var(--stagger, 60ms));
+  }
+  :root:not([data-motion="off"]) [data-inview="gather"] {
+    transition: --gather 1.2s var(--ease-out-expo);
+    transition-delay: calc(var(--i, 0) * var(--stagger, 60ms));
+  }
+
+  /* Clipping boxes (kept after data-in, so the incoming child stays masked while it moves). */
+  :root.js:not([data-motion="off"]) :is([data-inview="mask"], [data-inview="wipe"]) {
+    overflow: clip;
+  }
+
+  /* Initial (hidden) states. */
+  :root.js:not([data-motion="off"]) [data-inview="rise"]:not([data-in]) {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  :root.js:not([data-motion="off"]) [data-inview="mask"]:not([data-in]) > [data-mask] {
+    transform: translateY(105%);
+  }
+  :root.js:not([data-motion="off"]) [data-inview="rule"]:not([data-in]) {
+    transform: scaleX(0);
+  }
+  :root.js:not([data-motion="off"]) [data-inview="rule-y"]:not([data-in]) {
+    transform: scaleY(0);
+  }
+  :root.js:not([data-motion="off"]) [data-inview="wipe"]:not([data-in]) > [data-mask] {
+    transform: translateX(-101%);
+  }
+  :root.js:not([data-motion="off"]) [data-inview="gather"]:not([data-in]) {
+    --gather: 1;
+  }
+
+  /* Keyboard focus inside a rising block: show it at once, no transition. */
+  :root.js:not([data-motion="off"]) [data-inview="rise"]:not([data-in]):focus-within {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  /* Deep links at load: the target's reveals show at once until hydration (InViewRoot then marks them data-in). */
+  :root.js:not([data-fx]) :target:not(main) [data-inview],
+  :root.js:not([data-fx]) [data-inview]:target,
+  :root.js:not([data-fx]) [data-inview]:has(:target) {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    --gather: 0;
+  }
+  :root.js:not([data-fx]) :is(:target:not(main) [data-inview], [data-inview]:target, [data-inview]:has(:target)) > [data-mask] {
+    transform: none;
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 639px) {
+  :root.js:not([data-motion="off"]) [data-inview="rise"]:not([data-in]) {
+    transform: translateY(16px);
+  }
+}
+
+[data-inview="rule"] {
+  transform-origin: 0 50%;
+}
+[data-inview="rule-y"] {
+  transform-origin: 50% 0;
+}
+:is([data-inview="mask"], [data-inview="wipe"]) > [data-mask] {
+  display: block;
+}

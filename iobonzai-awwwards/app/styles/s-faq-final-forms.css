@@ -1,0 +1,11 @@
+/*
+ * Package E (10 FAQ, 11 final CTA, the demo/contact forms). SPEC §4.13, §4.14.
+ * Owned by that package (SPEC §11): keyframes, scroll-driven rules, pseudo-elements and @property
+ * declarations only, with selectors scoped under the section id or the component class.
+ * Imported by app/globals.css.
+ *
+ * Almost everything is Tailwind in the TSX. Shared rules this package relies on live elsewhere:
+ *   - the FAQ answer fade (`faq-in`, opacity + 8 px rise, 0.3 s) on `details[open] > .faq-body`: globals.css;
+ *   - the final CTA's view() registration plates (RegisteredTitle mode="view"): styles/registration.css;
+ *   - the rule draw-ins (data-inview="rule"): styles/inview.css.
+ */

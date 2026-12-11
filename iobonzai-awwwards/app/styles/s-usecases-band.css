@@ -1,0 +1,206 @@
+/*
+ * Package C (04 use cases, interlude band, 05 see it).
+ * Owned by that package (SPEC §11): keyframes, scroll-driven rules, pseudo-elements and the state
+ * rules that Tailwind utilities can't express, with selectors scoped under the section id or the
+ * component class (.uc, .interlude, #see-it). Imported (unlayered) by app/globals.css, so these
+ * rules win over Tailwind utilities.
+ *
+ * Documented exception (like package A): the use-case index state rules live here. They map
+ * data-active="n" / :target to the nth row, figure and caption (5 × 3 selectors); as utilities that
+ * would be 15 hard-coded variant strings spread over the markup.
+ *
+ * Gates (SPEC §2.7): motion = @media (prefers-reduced-motion: no-preference) + :root:not([data-motion="off"]);
+ * scroll-linked = also :not([data-fx-lite]); scroll-driven rules also inside
+ * @supports (animation-timeline: view()), `animation` shorthand first, timeline/range after it.
+ * Resting state = reduced-motion state = the end state of every effect. Animated: transform and
+ * opacity only, plus the one clip-path (the spot flood).
+ */
+
+/* ================================================================== */
+/* 04 Use cases, "The Index" (SPEC §4.6; components/fx/UseCaseIndex)   */
+/* ================================================================== */
+
+@media (min-width: 1024px) {
+  /*
+   * Rows: --on = 1 for the active row (and for every row until one is active, i.e. before
+   * hydration, without JS and above the list). Inactive: night text at 0.72 (≈ 8:1 on sand), the
+   * slate body at 0.84 (≈ 5.6:1: slate at 0.72 would drop to 4.1:1). The toggle is never dimmed.
+   */
+  .uc .uc-row {
+    --on: 1;
+  }
+  .uc[data-active] .uc-row {
+    --on: 0;
+  }
+  .uc[data-active="1"] .uc-row:nth-child(1),
+  .uc[data-active="2"] .uc-row:nth-child(2),
+  .uc[data-active="3"] .uc-row:nth-child(3),
+  .uc[data-active="4"] .uc-row:nth-child(4),
+  .uc[data-active="5"] .uc-row:nth-child(5) {
+    --on: 1;
+  }
+  .uc .uc-row :is(.fig, .uc-kbox, .uc-title) {
+    opacity: calc(0.72 + 0.28 * var(--on));
+  }
+  .uc .uc-row .uc-body {
+    opacity: calc(0.84 + 0.16 * var(--on));
+  }
+
+  /*
+   * Figure stack + captions: only the active one shows (--on). Before a row is active: the first,
+   * or, for a deep link (#geo-tracker, the alias #cms-intigration, …), the targeted item's. That
+   * :target swap also works before hydration and without JS (site 1's StickyShowcase idea).
+   */
+  .uc :is(.uc-shot, .uc-cap) {
+    --on: 0;
+    opacity: var(--on);
+  }
+  .uc:not([data-active]) :is(.uc-shot, .uc-cap):first-child,
+  .uc[data-active="1"] :is(.uc-shot, .uc-cap):nth-child(1),
+  .uc[data-active="2"] :is(.uc-shot, .uc-cap):nth-child(2),
+  .uc[data-active="3"] :is(.uc-shot, .uc-cap):nth-child(3),
+  .uc[data-active="4"] :is(.uc-shot, .uc-cap):nth-child(4),
+  .uc[data-active="5"] :is(.uc-shot, .uc-cap):nth-child(5),
+  .uc:not([data-active]):has(.uc-row:nth-child(2) :target) :is(.uc-shot, .uc-cap):nth-child(2),
+  .uc:not([data-active]):has(.uc-row:nth-child(3) :target) :is(.uc-shot, .uc-cap):nth-child(3),
+  .uc:not([data-active]):has(.uc-row:nth-child(4) :target) :is(.uc-shot, .uc-cap):nth-child(4),
+  .uc:not([data-active]):has(.uc-row:nth-child(5) :target) :is(.uc-shot, .uc-cap):nth-child(5) {
+    --on: 1;
+  }
+  .uc:not([data-active]):has(.uc-row:not(:first-child) :target) :is(.uc-shot, .uc-cap):first-child {
+    --on: 0;
+  }
+}
+
+/*
+ * Motion (≥1024): rows fade between 0.72 and 1; the incoming figure fades in with scale 1.03 → 1
+ * over 0.6 s; the outgoing one fades out and parks at 1.03 after 0.45 s (transform duration 0,
+ * delay 0.45 s). Reduced motion / the toggle: no scale and no transitions (instant swaps).
+ */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .uc .uc-row :is(.fig, .uc-kbox, .uc-title, .uc-body) {
+    transition: opacity 0.5s var(--ease-brand);
+  }
+  :root:not([data-motion="off"]) .uc .uc-cap {
+    transition: opacity var(--dur-ui) var(--ease-brand);
+  }
+  :root:not([data-motion="off"]) .uc .uc-shot {
+    transform: scale(calc(1.03 - 0.03 * var(--on)));
+    transition-property: opacity, transform;
+    transition-duration: 0.6s, calc(var(--on) * 0.6s);
+    transition-timing-function: var(--ease-out-expo);
+    transition-delay: 0s, calc((1 - var(--on)) * 0.45s);
+  }
+}
+
+/*
+ * Hover band (≥1024, fine pointer): a night band in each kicker box, parked below the box; its
+ * sand duplicate of the kicker is parked the opposite way, so the two cancel out while the band
+ * moves (GSAP: yPercent; y is zeroed at setup). Never catches the pointer (text stays selectable).
+ * Elsewhere (touch, narrow) it is not rendered at all.
+ */
+.uc .uc-band {
+  display: none;
+  pointer-events: none;
+  transform: translateY(101%);
+}
+.uc .uc-dup {
+  transform: translateY(-101%);
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .uc .uc-band {
+    display: block;
+  }
+}
+
+/* Demo picks need JS: without it (or after the 4 s no-hydration failsafe) the toggles are not shown. */
+:root:not(.js) .uc .uc-pick {
+  display: none;
+}
+
+/* ================================================================== */
+/* Interlude band (SPEC §4.7; components/sections/Interlude)            */
+/* ================================================================== */
+
+/*
+ * Outlined words: a 1px line in the surface's ink. Manrope is a variable font with overlapping
+ * contours, so a plain stroke on a transparent fill draws the overlaps inside the glyphs (a box in
+ * every "e"). Instead: a 2px stroke painted under a fill in the surface colour (paint-order), which
+ * covers the inner half and every overlap; 1px stays visible outside the outline.
+ */
+.interlude .band-outline {
+  color: var(--bg);
+  -webkit-text-stroke: 2px var(--fg);
+  paint-order: stroke fill;
+}
+
+/* One row on phones, under reduced motion, with the site toggle off, with FX_LITE and without JS; two rows ≥1024 with scroll effects. */
+.interlude [data-band-row][data-dir="right"] {
+  display: none;
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) .interlude [data-band-row][data-dir="right"] {
+    display: flex;
+  }
+}
+
+/* ================================================================== */
+/* 05 See it (SPEC §4.8; components/sections/DemoBand, components/ui/RingCta) */
+/* ================================================================== */
+
+/*
+ * Spot flood: the section is transparent and one layer behind its content carries the cobalt.
+ * Resting state (phones, reduced motion, toggle, FX_LITE, no view timelines): full-bleed.
+ * ≥1024 with scroll effects: inset(0 3.33vw) → inset(0) while the section enters (entry 0–90 %).
+ * Only this layer is clipped; the text is never inside the clipped margin (page margin = 3.33vw).
+ */
+#see-it {
+  background: transparent;
+}
+#see-it .see-it-flood {
+  background: var(--bg);
+}
+@keyframes see-it-flood {
+  from {
+    clip-path: inset(0 3.33vw);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) #see-it .see-it-flood {
+      animation: see-it-flood linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+
+/* Ring text: .label metrics (mono 12px/0.06em, uppercase by CSS) in SVG user units, cyan (7.39:1 on cobalt). */
+#see-it .ring-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--color-cyan);
+}
+
+/*
+ * The ring turns once over the whole page scroll (scroll(root)): "it moves because you move",
+ * compositor-only (transform on the outer <svg>). Static under reduced motion / toggle / FX_LITE.
+ */
+@keyframes ring-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) #see-it .ring-text {
+      animation: ring-turn linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}

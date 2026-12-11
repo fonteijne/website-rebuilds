@@ -1,0 +1,139 @@
+/*
+ * Registration (SPEC §3.12): RegisteredTitle plates and the AssemblingMark.
+ * Resting state = reduced-motion state = registered (plates hidden, mark assembled).
+ */
+
+/* ------------------------------------------------------------------ */
+/* RegisteredTitle                                                     */
+/* ------------------------------------------------------------------ */
+
+.reg-line {
+  display: block;
+  position: relative;
+  isolation: isolate;
+}
+/*
+ * mobileBreak: the two halves are blocks below 1024 and run on one line above. inline-block (not
+ * inline): an inline box's absolute pseudo-elements would sit on its taller content area and
+ * misalign the plates; an inline-block has its own 0.92 line box, like a block line.
+ */
+.reg-row {
+  display: block;
+}
+@media (min-width: 1024px) {
+  .reg-half {
+    display: inline-block;
+  }
+  /* indentLine: two grid columns (the heading spans the grid width). */
+  .reg-indent {
+    padding-inline-start: calc(2 * (var(--col) + var(--gutter)));
+  }
+}
+
+/*
+ * The plates: the line's own text again (content: attr(data-text) / "" → empty alt text, so screen
+ * readers skip them), behind the ink (z-index var(--z-plate) inside the line's isolated stacking
+ * context). padding: inherit keeps an indented line's plate aligned. Hidden unless animating.
+ */
+.reg-line::before,
+.reg-line::after {
+  content: attr(data-text) / "";
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-plate);
+  padding: inherit;
+  pointer-events: none;
+  user-select: none;
+  display: none;
+}
+.reg-line::before {
+  color: var(--plate-a);
+  --dx: -0.05em;
+  --dy: 0.03em;
+}
+.reg-line::after {
+  color: var(--plate-b);
+  --dx: 0.05em;
+  --dy: -0.02em;
+}
+
+@keyframes register {
+  0% {
+    transform: translate(var(--dx), var(--dy));
+  }
+  92% {
+    transform: none;
+    visibility: visible;
+  }
+  100% {
+    transform: none;
+    visibility: hidden;
+  }
+}
+
+/* intro: once per session at load (data-intro=seen skips it), or every load with data-replay. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]):not([data-intro="seen"]) .reg-title[data-reg="intro"] .reg-line::before,
+  :root:not([data-motion="off"]):not([data-intro="seen"]) .reg-title[data-reg="intro"] .reg-line::after,
+  :root:not([data-motion="off"]) .reg-title[data-reg="intro"][data-replay] .reg-line::before,
+  :root:not([data-motion="off"]) .reg-title[data-reg="intro"][data-replay] .reg-line::after {
+    display: block;
+    animation: register var(--dur-intro) var(--ease-out-expo) 0.1s both;
+  }
+  :root:not([data-motion="off"]):not([data-intro="seen"]) .reg-title[data-reg="intro"] .reg-line::after,
+  :root:not([data-motion="off"]) .reg-title[data-reg="intro"][data-replay] .reg-line::after {
+    animation-delay: 0.16s;
+  }
+}
+
+/* view: the same registration on a view() timeline (entry 0% → cover 35%), scroll-linked → fxl. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) .reg-title[data-reg="view"] .reg-line::before,
+    :root:not([data-motion="off"]):not([data-fx-lite]) .reg-title[data-reg="view"] .reg-line::after {
+      display: block;
+      animation: register linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* AssemblingMark                                                      */
+/* ------------------------------------------------------------------ */
+
+.amark {
+  position: relative;
+  display: block;
+  aspect-ratio: 45 / 41.5;
+}
+.amark-ink {
+  position: relative; /* paints above the absolutely positioned plates */
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.amark .cluster {
+  transform: translate(calc(var(--gather) * var(--gx) * 1px), calc(var(--gather) * var(--gy) * 1px))
+    rotate(calc(var(--gather) * var(--gr) * 1deg));
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.amark-plate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: calc(var(--gather) * 0.9);
+}
+.amark-plate-a {
+  color: var(--plate-a);
+  transform: translate(calc(var(--gather) * 3px), calc(var(--gather) * -2px));
+}
+.amark-plate-b {
+  color: var(--plate-b);
+  transform: translate(calc(var(--gather) * -3px), calc(var(--gather) * 2px));
+}

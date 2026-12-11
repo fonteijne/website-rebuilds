@@ -1,0 +1,412 @@
+/*
+ * Package A (cover, clients, problem).
+ * Owned by that package (SPEC §11): keyframes, scroll-driven rules, pseudo-elements and @property
+ * declarations, with selectors scoped under the section id or the component class.
+ * Imported (unlayered) by app/globals.css, so these rules win over Tailwind utilities.
+ *
+ * Exception (documented deviation): the In Register scene's mode layouts live here too. Its stage
+ * mode is gated by :root.js + the fxl gate + ≥1024 together, and its panels mode is the fallback for
+ * every other case; one readable block per mode beats stacking three variants on ~20 utilities.
+ *
+ * Gates (SPEC §2.7): motion = @media (prefers-reduced-motion: no-preference) + :root:not([data-motion="off"]);
+ * scroll-linked = also :not([data-fx-lite]); initial hidden states also behind :root.js.
+ * Resting state = reduced-motion state = the end state of every effect.
+ */
+
+/* ================================================================== */
+/* Cover #top (SPEC §4.1)                                              */
+/* ================================================================== */
+
+@keyframes hero-rule-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes hero-rule-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes hero-rise {
+  from {
+    transform: translateY(12px);
+  }
+}
+@keyframes hero-tilt {
+  from {
+    transform: perspective(1400px) rotateX(var(--tilt)) scale(0.94);
+  }
+}
+
+#top {
+  /* Rule stagger: 40 ms (5 rules on phones); 25 ms from 768 so 9–13 rules still end by 1.2 s. */
+  --rule-step: 40ms;
+}
+@media (min-width: 768px) {
+  #top {
+    --rule-step: 25ms;
+  }
+}
+#top .hero-rule {
+  transform-origin: 50% 0;
+}
+#top :is(.hero-hrule, .hero-trust-rule) {
+  transform-origin: 0 50%;
+}
+
+/*
+ * The signature intro: CSS only, 0 JS, once per session (MotionProvider sets html[data-intro=seen]
+ * 1.4 s after the first mount; the head script sets it before first paint on later loads).
+ * Transform only, never opacity, on the cover text: the H1/lead/CTA are painted at first paint.
+ * Everything ends by 1.2 s. (The H1 plates are RegisteredTitle's own, app/styles/registration.css.)
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]):not([data-intro="seen"]) #top .hero-rule {
+    animation: hero-rule-y 0.9s var(--ease-out-expo) calc(var(--i, 0) * var(--rule-step)) both;
+  }
+  :root:not([data-motion="off"]):not([data-intro="seen"]) #top .hero-hrule {
+    animation: hero-rule-x 0.9s var(--ease-out-expo) both;
+  }
+  :root:not([data-motion="off"]):not([data-intro="seen"]) #top .hero-trust-rule {
+    animation: hero-rule-x 0.6s var(--ease-out-expo) 0.5s both;
+  }
+  :root:not([data-motion="off"]):not([data-intro="seen"]) #top .hero-rise {
+    animation: hero-rise 0.6s var(--ease-out-expo) 0.15s both;
+  }
+}
+
+/* Secondary link: the arrow nudges down (not sideways) on hover/focus. */
+#top .hero-down {
+  transition: transform 0.35s var(--ease-out-expo);
+}
+@media (hover: hover) {
+  #top .hero-secondary:hover .hero-down {
+    transform: translateY(3px);
+  }
+}
+#top .hero-secondary:focus-visible .hero-down {
+  transform: translateY(3px);
+}
+
+/*
+ * Fig. 01 tilt-in on a view() timeline (scroll-linked → fxl). Opacity stays 1. The crop marks stay
+ * put, so the plate visibly comes into register with them. 6° on phones, 14° from 768. Origin at
+ * the top edge: the plate's top stays level with the lead at 1440 (the ≥ 300 px fold gate).
+ */
+#top .hero-fig-plate {
+  --tilt: 6deg;
+  transform-origin: 50% 0;
+}
+@media (min-width: 768px) {
+  #top .hero-fig-plate {
+    --tilt: 14deg;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-motion="off"]):not([data-fx-lite]) #top .hero-fig-plate {
+      animation: hero-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+  }
+}
+
+/* ================================================================== */
+/* 01 The problem: the In Register scene (SPEC §4.3)                   */
+/* ================================================================== */
+
+/* ---------- Slugs: the face (::after) over the cobalt plate (::before) ---------- */
+/*
+ * The slug is its own stacking context (isolation; a transform makes one anyway), so its plate
+ * can't sit behind its own background: the slug has none. ::after is the face (sand fill + 1px
+ * mauve border, z −1), ::before the offset plate below it (z −2), the text above both.
+ * Plate: translate(--reg × 6px, --reg × −4px), opacity --reg × 0.9; --reg 0 = registered (hidden).
+ */
+#problem .slug {
+  position: relative;
+  isolation: isolate;
+  padding: 12px 16px;
+  font-weight: 500;
+  font-size: clamp(1rem, 0.8rem + 0.8vw, 1.5rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--fg);
+}
+#problem .slug::before,
+#problem .slug::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#problem .slug::before {
+  z-index: -2;
+  background: var(--color-cobalt);
+  transform: translate(calc(var(--reg) * 6px), calc(var(--reg) * -4px));
+  opacity: calc(var(--reg) * 0.9);
+}
+#problem .slug::after {
+  z-index: -1;
+  background: var(--bg);
+  border: 1px solid var(--color-mauve);
+}
+
+/* ---------- Panels mode (the default layout; static) ---------- */
+/*
+ * Below 1024 (with or without motion) and, at every width, under reduced motion, the site toggle,
+ * FX lite or without JS: two editorial panels, stacked; side by side (cols 1–6 / 7–12) at ≥1024.
+ * "Without": slugs statically rotated (60 % of --br) with visible static plates (--reg 1).
+ * "With": the duplicate slugs aligned in one column, the layer bar with the hub, the after-points.
+ */
+#problem .stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 40px;
+}
+#problem .scene-toggle {
+  display: none;
+}
+#problem :is(.before, .after) {
+  display: grid;
+  align-content: start;
+  row-gap: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+#problem .before {
+  --reg: 1;
+  grid-template-areas: "label" "slugs" "points";
+}
+#problem .after {
+  --reg: 0;
+  grid-template-areas: "label" "slugs" "bar" "points";
+}
+#problem .scene-label {
+  grid-area: label;
+}
+#problem :is(.slugs, .slugs-dup) {
+  grid-area: slugs;
+}
+#problem :is(.layer-bar, .hub) {
+  grid-area: bar;
+}
+#problem :is(.before-points, .after-points) {
+  grid-area: points;
+}
+#problem .slugs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 18px 14px;
+  padding: 6px 8px 0 0;
+}
+#problem .slugs > .slug {
+  transform: rotate(calc(var(--br) * 0.6deg));
+}
+#problem .slugs-dup {
+  display: grid;
+  gap: 8px;
+  max-width: 30rem;
+}
+#problem .layer-bar {
+  min-height: 56px;
+  background: var(--color-cobalt);
+  transform-origin: 0 50%;
+}
+/* Laid over the bar (same grid area), never inside the scaled bar: white on cobalt (10.88:1). */
+#problem .hub {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 12px 16px;
+  color: var(--color-white);
+  line-height: 1.3;
+}
+#problem .hub .amark {
+  margin-right: 4px;
+}
+@media (min-width: 1024px) {
+  #problem .stage {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gutter);
+  }
+  #problem .scene-title {
+    grid-column: 1 / -1;
+  }
+  #problem .before {
+    grid-column: 1 / 7;
+  }
+  #problem .after {
+    grid-column: 7 / 13;
+  }
+}
+
+/*
+ * Below 1024 with motion: the "With" panel plays once on enter (InViewRoot sets data-in on
+ * .after[data-inview]). The duplicate slugs turn from rotated to straight (50 ms stagger), their
+ * plates register (--reg 1 → 0), the bar grows (scaleX), the mark gathers (--gather 1 → 0) and the
+ * hub text fades in once the bar is under it. CSS only, 0 GSAP.
+ */
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023px) {
+  :root:not([data-motion="off"]) #problem .after {
+    transition:
+      --reg 0.9s var(--ease-out-expo),
+      --gather 1.2s var(--ease-out-expo) 0.15s;
+  }
+  :root:not([data-motion="off"]) #problem .slug-dup {
+    transition: transform 0.9s var(--ease-out-expo) calc(var(--i, 0) * 50ms);
+  }
+  :root:not([data-motion="off"]) #problem .after .layer-bar {
+    transition: transform 0.9s var(--ease-out-expo) 0.2s;
+  }
+  :root:not([data-motion="off"]) #problem .after .hub {
+    transition: opacity 0.6s var(--ease-out-expo) 0.5s;
+  }
+  :root.js:not([data-motion="off"]) #problem .after:not([data-in]) {
+    --reg: 1;
+    --gather: 1;
+  }
+  :root.js:not([data-motion="off"]) #problem .after:not([data-in]) .slug-dup {
+    transform: rotate(calc(var(--br) * 0.6deg));
+  }
+  :root.js:not([data-motion="off"]) #problem .after:not([data-in]) .layer-bar {
+    transform: scaleX(0);
+  }
+  :root.js:not([data-motion="off"]) #problem .after:not([data-in]) .hub {
+    opacity: 0;
+  }
+  /* Deep link to #problem before hydration: final state at once (InViewRoot marks it on mount). */
+  :root.js:not([data-fx]) #problem:target .after:not([data-in]) {
+    --reg: 0;
+    --gather: 0;
+  }
+  :root.js:not([data-fx]) #problem:target .after:not([data-in]) :is(.slug-dup, .layer-bar) {
+    transform: none;
+  }
+  :root.js:not([data-fx]) #problem:target .after:not([data-in]) .hub {
+    opacity: 1;
+  }
+}
+
+/* ---------- Stage mode (:root.js + fxl + ≥1024) ---------- */
+/*
+ * A 260svh wrapper with a sticky stage (container-type: size, so 1cqw/1cqh = 1 % of the stage).
+ * .before/.after are display: contents, so their children sit on the stage's 12-column grid:
+ *   row 1: H3 (cols 1–6) and the toggle (cols 9–12)
+ *   rows 3–5: before label + points (cols 1–2), the 2×3 slug table (cols 3–6 silos 1/3/5,
+ *             cols 7–10 silos 2/4/6, a subgrid), after label + points (cols 11–12)
+ *   row 6: the layer bar (56 px) with the hub laid over it (cols 3–10)
+ *   rows 2 and 7: flexible space (the diagram is centred under the title).
+ * First paint = the scattered state the timeline starts from (InRegisterScene): slugs offset by
+ * --bx cqw / --by cqh and rotated --br deg, --reg 1 (on the slug list) and --gather 1 (on the hub;
+ * both on their smallest ancestor, so the per-frame restyle stays small), the bar scaleX(0), the
+ * hub at opacity 0, the after-points at opacity 0 and 16 px down. GSAP's inline styles take over.
+ * The wrapper clips horizontally at the viewport edges (scattered slugs may leave the grid), with
+ * overflow-x: clip, which keeps position: sticky working.
+ */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .scene {
+    height: 260svh;
+    overflow-x: clip;
+    margin-inline: calc(-1 * var(--margin));
+    padding-inline: var(--margin);
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .stage {
+    position: sticky;
+    top: var(--header-h);
+    z-index: var(--z-sticky);
+    height: calc(100svh - var(--header-h));
+    container-type: size;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) repeat(4, auto) minmax(0, 1fr);
+    column-gap: var(--gutter);
+    row-gap: 16px;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem :is(.before, .after) {
+    display: contents;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .scene-title {
+    grid-column: 1 / 7;
+    grid-row: 1;
+    align-self: end;
+    margin-top: 24px;
+  }
+  /* Above the scattered slugs (slug 2 starts near it). */
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .scene-toggle {
+    display: flex;
+    position: relative;
+    z-index: 2;
+    grid-column: 9 / 13;
+    grid-row: 1;
+    justify-self: end;
+    align-self: end;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .before > .scene-label {
+    grid-column: 1 / 3;
+    grid-row: 3;
+    align-self: center;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .after > .scene-label {
+    grid-column: 11 / 13;
+    grid-row: 3;
+    align-self: center;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs {
+    grid-column: 3 / 11;
+    grid-row: 3 / 6;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    gap: normal;
+    padding: 0;
+    --reg: 1;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs > .slug:nth-child(odd) {
+    grid-column: 1 / 5;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs > .slug:nth-child(even) {
+    grid-column: 5 / 9;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs > .slug {
+    transform: translate(calc(var(--bx) * 1cqw), calc(var(--by) * 1cqh)) rotate(calc(var(--br) * 1deg));
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .before-points {
+    grid-column: 1 / 3;
+    grid-row: 4 / 7;
+    align-self: start;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .after-points {
+    grid-column: 11 / 13;
+    grid-row: 4 / 7;
+    align-self: start;
+  }
+  /* The side columns stay readable over scattered slugs during the hold (slug 3 drifts into cols 1–2). */
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem :is(.scene-label, .before-points, .after-points) {
+    position: relative;
+    z-index: 1;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .slugs-dup {
+    display: none;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem :is(.layer-bar, .hub) {
+    grid-column: 3 / 11;
+    grid-row: 6;
+    margin-top: 16px;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .layer-bar {
+    transform: scaleX(0);
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .hub {
+    opacity: 0;
+    --gather: 1;
+  }
+  :root.js:not([data-motion="off"]):not([data-fx-lite]) #problem .after-points > li {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}

@@ -1,0 +1,105 @@
+import type { CSSProperties } from "react";
+import Image from "next/image";
+import ChapterOpener from "@/components/ui/ChapterOpener";
+import Figure from "@/components/ui/Figure";
+import { brand } from "@/components/ui/BrandText";
+import { why } from "@/lib/content";
+import { images, type ImageKey } from "@/lib/images";
+
+/**
+ * 07 Why iO Bonzai (SPEC §4.10), tint surface: the thumb index. Server component, 0 JS of its own
+ * (the only client leaf is SplitHeading inside the opener).
+ *
+ * - ChapterOpener 07 (ink gradient): H2 in cols 1–7, why.lead (slate) in cols 8–12 on the same grid
+ *   row, aligned to the H2's last baseline (≥1024).
+ * - An <ol> of four sand sheets (1px night/14 % border: sand on blush is only 1.31:1; radius 0),
+ *   each an <article aria-labelledby> with the audience as a mono thumb tab, the h3 title, the body
+ *   (slate) and the reason image on a night Figure (decorative: alt="" + aria-hidden, lazy; the
+ *   text carries the meaning). Nothing focusable inside the sheets.
+ * - Sticky stack (s-proof.css), only under MQ.sheets ((min-width: 1024px) and (min-height: 48rem))
+ *   and fxl (motion allowed, not FX_LITE): each sheet sticks 44 px lower than the one before, so
+ *   the covered sheets leave their 44 px tab strip visible, and the tab sits in cols 3n+1–3n+3, like
+ *   a book's thumb index. A covered sheet scales to 0.985 on a CSS view() timeline. The sheets fit
+ *   the viewport by construction (height formula), so nothing is clipped.
+ * - Otherwise (phones, short screens, reduced motion, the site toggle, lite): a plain stack, the
+ *   tab label inline above the title and a 4:3 image plate. CSS only, no JS either way.
+ */
+export default function Why() {
+  return (
+    <section
+      id="why-bonzai"
+      data-surface="tint"
+      data-chapter="07"
+      aria-labelledby="why-bonzai-title"
+      className="section-pad relative"
+    >
+      <ChapterOpener
+        n="07"
+        label={why.eyebrow}
+        titleId="why-bonzai-title"
+        title={why.title}
+        gradient="ink"
+        layout="stack"
+        titleClassName="col-span-full lg:col-span-7 lg:[align-self:last_baseline]"
+        leadClassName="col-span-full lg:col-start-8 lg:col-span-5 lg:row-start-3 lg:[align-self:last_baseline]"
+      >
+        <p className="fs-lead text-(--fg-2)">{brand(why.lead)}</p>
+      </ChapterOpener>
+
+      <div className="page-grid mt-(--space-block)">
+        {/* Not a grid: a sticky grid item could only stick inside its own grid area. */}
+        <ol role="list" className="why-sheets col-span-full flex flex-col gap-4 lg:gap-6">
+          {why.reasons.map((reason, n) => {
+            const titleId = `why-reason-${n + 1}`;
+            return (
+              <li key={reason.title} className="why-sheet" style={{ "--n": n } as CSSProperties}>
+                <article
+                  aria-labelledby={titleId}
+                  data-surface="paper"
+                  className="why-card border border-night/14 px-6 pb-6 lg:px-10 lg:pb-10"
+                >
+                  <div className="why-strip pb-5 pt-6 lg:pb-6 lg:pt-10">
+                    <p className="why-tab label">{brand(reason.audience)}</p>
+                  </div>
+
+                  <div className="why-body grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-x-(--gutter) gap-y-8">
+                    <div className="col-span-full lg:col-span-6">
+                      <h3
+                        id={titleId}
+                        className="text-[clamp(2rem,1rem+2.6vw,3.5rem)] font-light leading-[1.05] tracking-[-0.03em] text-night"
+                      >
+                        {brand(reason.title)}
+                      </h3>
+                      <p className="mt-5 max-w-[46ch] text-[1.125rem] leading-[1.6] text-slate lg:mt-6">
+                        {brand(reason.body)}
+                      </p>
+                    </div>
+
+                    <Figure
+                      n={`7.${n + 1}`}
+                      decorative
+                      className="why-fig col-span-full lg:col-start-8 lg:col-span-5"
+                      plateClassName="why-plate aspect-[4/3]"
+                      frameClassName="why-frame"
+                    >
+                      <Image
+                        src={images[reason.image as ImageKey]}
+                        alt=""
+                        fill
+                        sizes="(min-width: 1024px) 30vw, 90vw"
+                        quality={75}
+                        placeholder="blur"
+                        // Inline (not a class), so next/image sizes the blur placeholder the same way.
+                        style={{ objectFit: "contain" }}
+                      />
+                    </Figure>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </section>
+  );
+}
