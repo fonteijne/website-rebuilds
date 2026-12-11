@@ -82,11 +82,11 @@ Until `SITE_INDEXABLE=true`, every response carries `X-Robots-Tag: noindex, nofo
 
 ## Vercel
 
-- Project: `iobonzai` (team `kers`), Git-connected to this repo; every push to the branch makes a preview deployment
+- Project: `oc3skdu` (team `kers`; a neutral random name, so the URLs don't reveal the client), Git-connected to this repo; every push to the branch makes a preview deployment
 - Project root directory: `iobonzai`
 - Framework preset: Next.js (build `next build`, output handled by Vercel)
 - Function region: `fra1` (Frankfurt), so form submissions are handled in the EU; all pages are static and served from the edge
-- Production URL: <https://iobonzai.vercel.app> (until a custom domain is added)
+- Production URL: <https://oc3skdu.vercel.app> (until a custom domain is added). `NEXT_PUBLIC_SITE_URL` is set to it in Vercel, so canonical and OG URLs use it too. The old `iobonzai.vercel.app` domain can only be removed in the dashboard (Settings → Domains).
 - Env vars: see the table above
 
 ## Performance and accessibility
