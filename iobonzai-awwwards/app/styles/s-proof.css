@@ -62,7 +62,11 @@
     padding: 0 40px;
     border-bottom: 1px solid var(--rule);
   }
-  /* The thumb tab: night with a sand label (17.07:1), in cols 3n+1 – 3n+3. */
+  /*
+   * The thumb tab: night with a sand label (17.07:1), in cols 3n+1 – 3n+3. The static 2 px sand
+   * line above it separates it from a night surface of the sheet it slides over (sheet 4's tab in
+   * cols 10–12 meets the bottom of sheet 3's figure); on the sand sheets it is invisible.
+   */
   :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-tab {
     grid-row: 1;
     grid-column: 1 / span 3;
@@ -72,6 +76,7 @@
     padding-inline: 16px;
     background: var(--color-night);
     color: var(--color-sand);
+    box-shadow: 0 -2px 0 var(--color-sand);
   }
   :root:not([data-motion="off"]):not([data-fx-lite]) #why-bonzai .why-sheet:nth-child(2) .why-tab {
     grid-column: 4 / span 3;

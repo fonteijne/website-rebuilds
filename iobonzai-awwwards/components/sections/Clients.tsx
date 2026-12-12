@@ -4,6 +4,14 @@ import MaskLogo from "@/components/ui/MaskLogo";
 import { brand } from "@/components/ui/BrandText";
 
 /**
+ * Optical size per logo in this strip, over clients.logos[].scale (lib/content.ts stays identical to
+ * site 1). The compact marks with small type read as specks at 1.3–1.35 next to Essent and Miele
+ * (BIV 38 px at 1440, its letters ≈ 7 px); site 1 shows them at 47–59 px. The cells are 96 px tall
+ * and the logos scale down inside their cell (max-width 100 %, mask contain), so nothing shifts.
+ */
+const STRIP_SCALE: Record<string, number> = { "Port of Antwerp": 1.5, Sibelga: 1.5, BIV: 1.9 };
+
+/**
  * Clients `#customers` (SPEC §4.2). Server component, 0 JS.
  *
  * - The H2 has the label look, but in Manrope 600 (not mono): it wraps to 2–3 lines at ≥1024,
@@ -69,7 +77,7 @@ export default function Clients() {
                       file={logo.file}
                       w={logo.w}
                       h={logo.h}
-                      scale={logo.scale}
+                      scale={STRIP_SCALE[logo.name] ?? logo.scale}
                       className="block text-night"
                     />
                   </span>

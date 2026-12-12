@@ -394,13 +394,13 @@ const keepFocus = (e: MouseEvent<HTMLButtonElement>) => e.preventDefault();
 
 /**
  * Full-width pill submit (.btn-primary, 52 px: cobalt on the paper card) with the CSS text roll and
- * arrow nudge. Magnet at ≥1024 only: below that the inline transform it writes is overridden, so the
- * full-width button never drifts. padding 40 / strength 14 keep the pull of a ~600 px wide button
+ * arrow nudge. Magnet at ≥1024 only (desktopOnly): below that it writes nothing, so the full-width
+ * button never drifts. padding 40 / strength 14 keep the pull of a ~600 px wide button
  * within the 24 px travel cap (SPEC §2.6); Magnet itself only runs on a fine pointer with motion.
  */
 export function SubmitButton({ sending, label, sendingLabel }: { sending: boolean; label: string; sendingLabel: string }) {
   return (
-    <Magnet padding={40} strength={14} className="w-full align-top max-lg:[&>div]:transform-none!">
+    <Magnet padding={40} strength={14} desktopOnly className="w-full align-top">
       <button
         type="submit"
         onMouseDown={keepFocus}

@@ -36,18 +36,21 @@ const head = (text: string) => text.slice(0, Math.max(0, text.lastIndexOf(" ")))
 const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
 
 /**
- * No orphan ("AI." alone on a line at 1440): the last two words in a nowrap span. Not a no-break
- * space: SplitText normalises it back to a breakable one. The space before the span is part of the
- * preceding text node: as a whitespace-only node of its own it sits exactly at the line break and
- * Chrome dropped it from the accessible name ("alreadyuse").
+ * No orphan and no stub: the last `count` words in a nowrap span. The first sentence keeps three
+ * ("already use AI."): with two, the static heading (reduced motion, the toggle off, before
+ * hydration) broke "Your teams already / use AI." while SplitText's word boxes gave "Your teams /
+ * already use AI."; now both read "Your teams / already use AI." (≈ 225 px at 390, fits from 320).
+ * Not a no-break space: SplitText normalises it back to a breakable one. The space before the span
+ * is part of the preceding text node: as a whitespace-only node of its own it sits exactly at the
+ * line break and Chrome dropped it from the accessible name ("alreadyuse").
  */
-function keepLastWords(text: string) {
+function keepLastWords(text: string, count = 2) {
   const words = text.split(" ");
-  if (words.length < 3) return text;
+  if (words.length <= count) return text;
   return (
     <>
-      {`${words.slice(0, -2).join(" ")} `}
-      <span className="whitespace-nowrap">{words.slice(-2).join(" ")}</span>
+      {`${words.slice(0, -count).join(" ")} `}
+      <span className="whitespace-nowrap">{words.slice(-count).join(" ")}</span>
     </>
   );
 }
@@ -63,7 +66,7 @@ function ProblemTitle({ text }: { text: string }) {
   if (at < 0) return <span className="ink-gradient">{text}</span>;
   return (
     <>
-      <span className="ink-gradient">{keepLastWords(text.slice(0, at + 1))}</span> <br />
+      <span className="ink-gradient">{keepLastWords(text.slice(0, at + 1), 3)}</span> <br />
       <span className="text-mauve">{text.slice(at + 2)}</span>
     </>
   );

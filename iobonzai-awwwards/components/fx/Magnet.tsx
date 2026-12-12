@@ -3,9 +3,10 @@
 /**
  * Adapted from React Bits — Magnet (https://reactbits.dev), via site 1. Changes: gsap.quickTo
  * instead of React state per pointermove (gsap-skills: gsap-performance, gsap-react); only on a
- * fine hover pointer with motion allowed (OS + site toggle) — elsewhere a plain wrapper. The
- * wrapper's rect is cached (measured on pointerenter of the padded zone, on scroll and on resize)
- * instead of read on every move, so a move costs no layout.
+ * fine hover pointer with motion allowed (OS + site toggle), and with `desktopOnly` only at ≥1024
+ * — elsewhere a plain wrapper (no listener, no tween). The wrapper's rect is cached (measured on
+ * pointerenter of the padded zone, on scroll and on resize) instead of read on every move, so a move
+ * costs no layout.
  */
 import { useRef, type ReactNode } from "react";
 import { useLazyGSAP, MQ } from "@/lib/motion";
@@ -17,10 +18,12 @@ type Props = {
   padding?: number;
   /** Divider of the pointer offset: higher = weaker pull (≥ 3 keeps the target inside the hit area). */
   strength?: number;
+  /** Only at ≥1024 (MQ.desktop): below that the wrapper stays plain, so a resize reverts the pull. */
+  desktopOnly?: boolean;
   className?: string;
 };
 
-export default function Magnet({ children, padding = 80, strength = 3, className = "" }: Props) {
+export default function Magnet({ children, padding = 80, strength = 3, desktopOnly = false, className = "" }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const motion = useMotion();
@@ -29,7 +32,7 @@ export default function Magnet({ children, padding = 80, strength = 3, className
     (_ctx, _contextSafe, gsap) => {
       if (!motion) return;
       const mm = gsap.matchMedia();
-      mm.add(MQ.fine, () => {
+      mm.add(desktopOnly ? `${MQ.fine} and ${MQ.desktop}` : MQ.fine, () => {
         const el = wrap.current;
         if (!el || !inner.current) return;
         const xTo = gsap.quickTo(inner.current, "x", { duration: 0.5, ease: "power3" });
@@ -67,7 +70,7 @@ export default function Magnet({ children, padding = 80, strength = 3, className
       });
       return () => mm.revert();
     },
-    { scope: wrap, dependencies: [padding, strength, motion], revertOnUpdate: true },
+    { scope: wrap, dependencies: [padding, strength, desktopOnly, motion], revertOnUpdate: true },
   );
 
   return (

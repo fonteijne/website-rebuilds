@@ -83,9 +83,9 @@ export default function Hero() {
           <p className="fs-lead text-(--fg-2)">{hero.lead}</p>
 
           <div className="hero-cta-grid mt-6 grid grid-cols-1 lg:mt-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:[grid-template-areas:'primary_secondary'_'reassure_reassure'_'trust_trust']">
-            {/* Magnet only ≥1024 (it is fine-pointer + motion only anyway): below that the inline
-                transform it writes is overridden, so the full-width button never drifts. */}
-            <Magnet className="w-full max-lg:[&>div]:transform-none! sm:w-auto lg:[grid-area:primary]">
+            {/* Magnet only ≥1024 (and fine pointer + motion): below that it writes nothing, so the
+                full-width button never drifts. */}
+            <Magnet desktopOnly className="w-full sm:w-auto lg:[grid-area:primary]">
               <DemoCtaLink href={hero.primary.href} morph className={btnClass("primary", "lg", "w-full sm:w-auto")}>
                 <BtnInner icon="arrow">{hero.primary.label}</BtnInner>
               </DemoCtaLink>

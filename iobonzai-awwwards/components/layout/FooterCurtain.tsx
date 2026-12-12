@@ -13,10 +13,15 @@ function headerHeight() {
 
 /**
  * The footer curtain (SPEC §3.9). A leaf inside <footer>: measures on mount and whenever the
- * footer or the window resizes (ResizeObserver + matchMedia), and sets html[data-curtain] when the
- * viewport is ≥1024, the whole footer fits under the masthead (offsetHeight ≤ innerHeight −
- * header − 24) and the end of <main> is near. CSS (chrome.css) then makes <main> an opaque layer
- * above a sticky footer, so the footer is revealed from beneath.
+ * footer, <main> or the window resizes (ResizeObserver + matchMedia), and sets html[data-curtain]
+ * when the viewport is ≥1024, the whole footer fits under the masthead (offsetHeight ≤ innerHeight −
+ * header − 24), <main> ends at or below the first viewport and the end of <main> is near. CSS
+ * (chrome.css) then makes <main> an opaque layer above a sticky footer, so the footer is revealed
+ * from beneath.
+ *
+ * Short pages (the 404, /get-in-touch at 1920 × 1080): <main> ends inside the first viewport, so a
+ * sticky footer would show only its bottom slice (the copyright line) under the content at load.
+ * They keep the footer in normal flow and show it from its tagline.
  *
  * "Near": the zero-height marker Footer renders between <main> and <footer> is within one viewport
  * below the screen (IntersectionObserver, rootMargin 100 % at the bottom). A sticky footer sits in
@@ -34,6 +39,7 @@ export default function FooterCurtain() {
 
   useEffect(() => {
     const footer = ref.current?.closest("footer");
+    const main = document.getElementById("main");
     if (!footer) return;
     const root = document.documentElement;
     const mq = window.matchMedia(DESKTOP);
@@ -49,7 +55,10 @@ export default function FooterCurtain() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const next =
-          near && mq.matches && footer.offsetHeight <= window.innerHeight - headerHeight() - 24;
+          near &&
+          mq.matches &&
+          footer.offsetHeight <= window.innerHeight - headerHeight() - 24 &&
+          (!main || main.getBoundingClientRect().bottom + window.scrollY >= window.innerHeight);
         if (next === on) return;
         on = next;
         root.toggleAttribute("data-curtain", on);
@@ -78,6 +87,7 @@ export default function FooterCurtain() {
     if (sentinel) io?.observe(sentinel);
     const ro = new ResizeObserver(measure);
     ro.observe(footer);
+    if (main) ro.observe(main);
     window.addEventListener("resize", measure);
     mq.addEventListener("change", measure);
     footer.addEventListener("focusin", onFocusIn);

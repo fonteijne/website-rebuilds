@@ -12,6 +12,11 @@ import { useEffect } from "react";
  * last heading above it is the current section, and every ToC link to it gets
  * aria-current="location" (cobalt + indicator bar, app/styles/s-pages.css). No-op without
  * IntersectionObserver.
+ *
+ * A jump (scrollbar drag, find-in-page, scrollTo) can move a heading from below that line to above
+ * the viewport between two frames without it ever intersecting the 35 % root. So a second observer
+ * (the full viewport) watches every block of the prose: any jump changes which blocks are on screen,
+ * and both run the same recompute.
  */
 export default function TocSpy() {
   useEffect(() => {
@@ -24,25 +29,28 @@ export default function TocSpy() {
     }
     if (!heads.length) return;
     let current: string | undefined;
-    const io = new IntersectionObserver(
-      () => {
-        const line = window.innerHeight * 0.35;
-        let id = "";
-        for (const h of heads) {
-          if (h.getBoundingClientRect().top > line) break;
-          id = h.id;
-        }
-        if (id === current) return;
-        current = id;
-        for (const a of links) {
-          if (a.getAttribute("href") === `#${id}`) a.setAttribute("aria-current", "location");
-          else a.removeAttribute("aria-current");
-        }
-      },
-      { rootMargin: "0px 0px -65% 0px" },
-    );
+    const recompute = () => {
+      const line = window.innerHeight * 0.35;
+      let id = "";
+      for (const h of heads) {
+        if (h.getBoundingClientRect().top > line) break;
+        id = h.id;
+      }
+      if (id === current) return;
+      current = id;
+      for (const a of links) {
+        if (a.getAttribute("href") === `#${id}`) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      }
+    };
+    const io = new IntersectionObserver(recompute, { rootMargin: "0px 0px -65% 0px" });
     heads.forEach((h) => io.observe(h));
-    return () => io.disconnect();
+    const view = new IntersectionObserver(recompute);
+    for (const block of heads[0].parentElement?.children ?? heads) view.observe(block);
+    return () => {
+      io.disconnect();
+      view.disconnect();
+    };
   }, []);
   return null;
 }

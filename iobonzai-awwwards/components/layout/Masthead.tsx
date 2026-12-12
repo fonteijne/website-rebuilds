@@ -253,8 +253,9 @@ export default function Masthead() {
               {site.phone}
             </a>
             {/* Magnet only ≥1024: below that the menu toggle sits 8 px away and a pull toward it would
-                cover it. The 24 px reach stays within the gap to the phone link, so it never overlaps. */}
-            <Magnet strength={5} padding={24} className="max-lg:[&>div]:transform-none!">
+                cover it. Max pull ≈ (81 + 16) / 8 ≈ 12 px across the 24 px gap to the phone link (or the
+                nav at 1024 to 1279), so ≥ 12 px always stays between them. */}
+            <Magnet strength={8} padding={16} desktopOnly>
               <DemoCtaLink
                 href={cta.header.href}
                 className={btnClass("primary", "compact", "masthead-cta")}

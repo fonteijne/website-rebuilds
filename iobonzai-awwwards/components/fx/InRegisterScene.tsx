@@ -31,11 +31,15 @@ const num = (el: Element, prop: string) => parseFloat((el as HTMLElement).style.
  * Stage timeline (gsap-skills: gsap-scrolltrigger scrub + invalidateOnRefresh, gsap-timeline
  * positions, gsap-performance transform/opacity + 2 registered properties, gsap-react scoped):
  * created through useScrollFx (motion and not FX lite; onIdle → lazy ScrollTrigger, never during
- * hydration) inside gsap.matchMedia(MQ.desktop). 13 targets: 6 slugs, the slug list (--reg), the
- * bar, the hub (opacity, --gather), the before-points list and the 3 after-points.
+ * hydration) inside gsap.matchMedia(MQ.desktop). 15 targets: 6 slugs, the slug list (--reg), the
+ * bar, the hub (opacity, --gather), the hub's 2 text elements, the before-points list and the 3
+ * after-points.
  *   0    → 0.15  hold (readable scattered state)
  *   0.15 → 0.65  slugs x/y/rotation → 0 (function-based from stage size, stagger 0.05); --reg 1 → 0
  *   0.6  → 0.8   bar scaleX 0 → 1; --gather 1 → 0; hub opacity 0 → 1; before-points 1 → 0.6
+ *   0.72 → 0.8   hub text opacity 0 → 1, only once the growing bar is under it: the text ends at
+ *                ≤ 58 % of the bar's width (1024; 34 % at ≥ 1680) and at 0.72 the bar is at 60 %,
+ *                so the white text never shows over sand (the mark, ≤ 8 %, fades in with the hub)
  *   0.8  → 1     after-points opacity 0 → 1, y 16 → 0 (stagger amount 0.1)
  * The two registered properties are tweened on their smallest ancestors (--reg on the slug list,
  * --gather on the hub), not on the stage: an inherited property change restyles the element's whole
@@ -61,6 +65,7 @@ export default function InRegisterScene({ children, className = "" }: Props) {
         const slugs = Array.from(scene.querySelectorAll<HTMLElement>(".slugs > .slug"));
         const bar = scene.querySelector(".layer-bar");
         const hub = scene.querySelector(".hub");
+        const hubText = hub ? Array.from(hub.querySelectorAll(":scope > :not(.amark)")) : [];
         const beforePoints = scene.querySelector(".before-points");
         const afterPoints = Array.from(scene.querySelectorAll(".after-points > li"));
         const [toBefore, toAfter] = Array.from(scene.querySelectorAll<HTMLElement>("[data-scene-to]"));
@@ -103,6 +108,7 @@ export default function InRegisterScene({ children, className = "" }: Props) {
           .fromTo(slugList, { "--reg": 1 }, { "--reg": 0, duration: 0.5 }, 0.15)
           .fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: 0.2 }, 0.6)
           .fromTo(hub, { opacity: 0, "--gather": 1 }, { opacity: 1, "--gather": 0, duration: 0.2 }, 0.6)
+          .fromTo(hubText, { opacity: 0 }, { opacity: 1, duration: 0.08 }, 0.72)
           .fromTo(beforePoints, { opacity: 1 }, { opacity: 0.6, duration: 0.2 }, 0.6)
           .fromTo(afterPoints, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.1, stagger: { amount: 0.1 } }, 0.8);
         sync(tl.scrollTrigger?.progress ?? 0);
