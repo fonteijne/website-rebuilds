@@ -37,9 +37,12 @@ const num = (el: Element, prop: string) => parseFloat((el as HTMLElement).style.
  *   0    → 0.15  hold (readable scattered state)
  *   0.15 → 0.65  slugs x/y/rotation → 0 (function-based from stage size, stagger 0.05); --reg 1 → 0
  *   0.6  → 0.8   bar scaleX 0 → 1; --gather 1 → 0; hub opacity 0 → 1; before-points 1 → 0.6
- *   0.72 → 0.8   hub text opacity 0 → 1, only once the growing bar is under it: the text ends at
- *                ≤ 58 % of the bar's width (1024; 34 % at ≥ 1680) and at 0.72 the bar is at 60 %,
- *                so the white text never shows over sand (the mark, ≤ 8 %, fades in with the hub)
+ *   T → T+0.08   hub text opacity 0 → 1, only once the growing bar is under it (the mark, ≤ 8 % of
+ *                the bar, fades in with the hub). T = 0.6 + 0.2 × f, where f is the text's right
+ *                edge + 16 px as a fraction of the bar's width, measured from the layout on every
+ *                refresh (onRefreshInit), so it also holds for a larger default font size or a
+ *                longer translation; never before 0.72 (the 16 px look: f ≈ 0.6 at 1024, ≈ 0.36
+ *                at 1920) and at most 0.8 (the full bar). Opacity only, no clip-path.
  *   0.8  → 1     after-points opacity 0 → 1, y 16 → 0 (stagger amount 0.1)
  * The two registered properties are tweened on their smallest ancestors (--reg on the slug list,
  * --gather on the hub), not on the stage: an inherited property change restyles the element's whole
@@ -93,6 +96,24 @@ export default function InRegisterScene({ children, className = "" }: Props) {
         const fromY = (_i: number, el: Element) => num(el, "--by") * yUnit();
         const fromR = (_i: number, el: Element) => num(el, "--br");
 
+        // The hub text fade's start from the bar geometry (see the timeline above). The bar scales
+        // from its left edge (transform-origin 0 50 %), so its rect's left and its layout width do
+        // not depend on the scale; a Range gives the text's ink extent, also when it wraps.
+        let textFade: gsap.core.Animation | undefined;
+        const range = document.createRange();
+        const placeText = () => {
+          const left = bar.getBoundingClientRect().left;
+          const width = (bar as HTMLElement).offsetWidth;
+          if (!width || !textFade) return;
+          let right = left;
+          for (const el of hubText) {
+            range.selectNodeContents(el);
+            right = Math.max(right, range.getBoundingClientRect().right);
+          }
+          const f = (right - left + 16) / width;
+          textFade.startTime(Math.min(0.8, Math.max(0.72, 0.6 + 0.2 * f)));
+        };
+
         const tl = gsap.timeline({
           defaults: { ease: "none" },
           scrollTrigger: {
@@ -101,6 +122,11 @@ export default function InRegisterScene({ children, className = "" }: Props) {
             end: "bottom bottom",
             scrub: 0.6,
             invalidateOnRefresh: true,
+            // Before every refresh (resize, fonts): place the text fade. Returns nothing on purpose:
+            // ScrollTrigger reverts an animation returned from onRefreshInit.
+            onRefreshInit: () => {
+              placeText();
+            },
             onUpdate: (self) => sync(self.progress),
           },
         });
@@ -108,10 +134,13 @@ export default function InRegisterScene({ children, className = "" }: Props) {
           .fromTo(slugList, { "--reg": 1 }, { "--reg": 0, duration: 0.5 }, 0.15)
           .fromTo(bar, { scaleX: 0 }, { scaleX: 1, duration: 0.2 }, 0.6)
           .fromTo(hub, { opacity: 0, "--gather": 1 }, { opacity: 1, "--gather": 0, duration: 0.2 }, 0.6)
-          .fromTo(hubText, { opacity: 0 }, { opacity: 1, duration: 0.08 }, 0.72)
           .fromTo(beforePoints, { opacity: 1 }, { opacity: 0.6, duration: 0.2 }, 0.6)
-          .fromTo(afterPoints, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.1, stagger: { amount: 0.1 } }, 0.8);
+          .fromTo(afterPoints, { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.1, stagger: { amount: 0.1 } }, 0.8)
+          .fromTo(hubText, { opacity: 0 }, { opacity: 1, duration: 0.08 }, 0.72);
+        textFade = tl.recent() as gsap.core.Tween; // the hubText fromTo just added
         sync(tl.scrollTrigger?.progress ?? 0);
+
+        placeText();
 
         // matchMedia reverts the tweens and the ScrollTrigger; attributes are ours to reset.
         return () => press(false);

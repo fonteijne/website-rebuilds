@@ -6,11 +6,15 @@
  * fine hover pointer with motion allowed (OS + site toggle), and with `desktopOnly` only at ≥1024
  * — elsewhere a plain wrapper (no listener, no tween). The wrapper's rect is cached (measured on
  * pointerenter of the padded zone, on scroll and on resize) instead of read on every move, so a move
- * costs no layout.
+ * costs no layout. The pull is capped at MAX_TRAVEL px (SPEC §2.6 block travel ≤ 24 px), whatever
+ * the element's size, strength or padding.
  */
 import { useRef, type ReactNode } from "react";
 import { useLazyGSAP, MQ } from "@/lib/motion";
 import { useMotion } from "@/components/providers/MotionProvider";
+
+/** SPEC §2.6 amplitude cap: block travel ≤ 24 px (length of the x/y offset). */
+const MAX_TRAVEL = 24;
 
 type Props = {
   children: ReactNode;
@@ -54,8 +58,15 @@ export default function Magnet({ children, padding = 80, strength = 3, desktopOn
             Math.abs(cx - e.clientX) < r.width / 2 + padding && Math.abs(cy - e.clientY) < r.height / 2 + padding;
           if (!inside && !active) return; // far away and already at rest: no writes
           active = inside;
-          xTo(inside ? (e.clientX - cx) / strength : 0);
-          yTo(inside ? (e.clientY - cy) / strength : 0);
+          let dx = inside ? (e.clientX - cx) / strength : 0;
+          let dy = inside ? (e.clientY - cy) / strength : 0;
+          const d = Math.hypot(dx, dy);
+          if (d > MAX_TRAVEL) {
+            dx *= MAX_TRAVEL / d;
+            dy *= MAX_TRAVEL / d;
+          }
+          xTo(dx);
+          yTo(dy);
         };
         el.addEventListener("pointerenter", measure);
         window.addEventListener("pointermove", onMove, { passive: true });

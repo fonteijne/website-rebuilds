@@ -159,12 +159,14 @@ function Contents({ items }: { items: OutlineItem[] }) {
         </nav>
       </details>
 
-      {/* data-lenis-prevent: a long list scrolls natively inside its own column. */}
+      {/* data-lenis-prevent: a long list scrolls natively inside its own column. No overscroll
+          containment (also not lenis.css's, see s-pages.css): when the list does not overflow (the
+          usual case) or is at its end, a wheel over it scrolls the page, as anywhere else. */}
       <nav
         aria-label={legalUi.toc}
         data-legal-toc
         data-lenis-prevent
-        className="sticky top-[calc(var(--header-h)+32px)] hidden max-h-[calc(100svh-var(--header-h)-64px)] overflow-y-auto overscroll-contain pb-4 pr-2 lg:block"
+        className="sticky top-[calc(var(--header-h)+32px)] hidden max-h-[calc(100svh-var(--header-h)-64px)] overflow-y-auto pb-4 pr-2 lg:block"
       >
         <p className="label">{legalUi.toc}</p>
         <ol role="list" className="mt-5 border-l border-(--rule)">

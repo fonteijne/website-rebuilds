@@ -44,7 +44,7 @@ const tail = (text: string) => text.slice(text.lastIndexOf(" ") + 1);
  * is part of the preceding text node: as a whitespace-only node of its own it sits exactly at the
  * line break and Chrome dropped it from the accessible name ("alreadyuse").
  */
-function keepLastWords(text: string, count = 2) {
+function keepLastWords(text: string, count: number) {
   const words = text.split(" ");
   if (words.length <= count) return text;
   return (

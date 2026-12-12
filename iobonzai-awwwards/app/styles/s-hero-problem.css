@@ -307,7 +307,9 @@
   :root:not([data-motion="off"]) #problem .after .layer-bar {
     transition: transform 0.9s var(--ease-out-expo) 0.2s;
   }
-  :root:not([data-motion="off"]) #problem .after .hub {
+  /* Only into the playing state: into the waiting state (a resize from stage mode mid-scene) the
+     hub hides at once, instead of fading its text out over sand after the bar is gone. */
+  :root:not([data-motion="off"]) #problem .after:has(> .payoff[data-in]) .hub {
     transition: opacity 0.6s var(--ease-out-expo) 0.5s;
   }
   :root.js:not([data-motion="off"]) #problem .after:not(:has(> .payoff[data-in])) {

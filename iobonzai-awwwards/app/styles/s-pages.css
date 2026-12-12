@@ -127,6 +127,16 @@
 /* Legal ToC: the active item (LegalPage's TOC_SPY sets aria-current)  */
 /* ------------------------------------------------------------------ */
 
+/*
+ * The sticky ≥1024 ToC column keeps data-lenis-prevent (a long list scrolls natively inside it),
+ * but not lenis.css's `.lenis [data-lenis-prevent] { overscroll-behavior: contain }`: the list
+ * rarely overflows, and a non-overflowing scroll container with containment swallowed every wheel
+ * over the left column (the page did not scroll). With `auto` the wheel chains to the page.
+ */
+.lenis nav[data-legal-toc] {
+  overscroll-behavior: auto;
+}
+
 /* A 2px cobalt bar on the list's 1px rule: scaleY 0 → 1 (transform only), the label turns cobalt. */
 .legal-toc-link {
   position: relative;

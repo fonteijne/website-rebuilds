@@ -543,9 +543,10 @@
     color: transparent;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    /* background-clip:text clips descenders (g, y) on the last line without this. */
-    padding-bottom: 0.1em;
-    margin-bottom: -0.1em;
+    /* background-clip:text clips descenders (g, y) on the last line without this. 0.2em, as the
+       split-line masks: at line-height 0.98 a Manrope "g" reaches ~0.14em below the line box. */
+    padding-bottom: 0.2em;
+    margin-bottom: -0.2em;
   }
   /* White → blush on plate, deep and spot (site 1). */
   .text-gradient {
@@ -555,8 +556,8 @@
     color: transparent;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-    padding-bottom: 0.1em;
-    margin-bottom: -0.1em;
+    padding-bottom: 0.2em;
+    margin-bottom: -0.2em;
   }
   /* SplitText wraps lines in their own boxes: give each line the gradient (site 1). */
   .text-gradient:has(.split-line),
@@ -763,10 +764,14 @@
   }
 }
 
-/* SplitText line masks: keep descenders (g, j, y) visible (SPEC §3.12). */
+/*
+ * SplitText line masks: keep descenders (g, j, y) visible (SPEC §3.12). 0.2em below: at the
+ * display headings' line-height 0.98 a Manrope "g" reaches ~0.14em below the line box, so the
+ * former 0.1em clipped ~3 px of it at 1440 (Problem H2, "together.").
+ */
 .split-line {
-  padding-block: 0.1em;
-  margin-block: -0.1em;
+  padding-block: 0.1em 0.2em;
+  margin-block: -0.1em -0.2em;
 }
 /*
  * Masked lines (mask: "lines"): the mask (class split-line-mask) takes the negative margins, so it
@@ -779,7 +784,7 @@
   flex-direction: column;
 }
 .split-line-mask {
-  margin-block: -0.1em;
+  margin-block: -0.1em -0.2em;
 }
 .split-line-mask > .split-line {
   margin-block: 0;

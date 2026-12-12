@@ -22,7 +22,7 @@ type Props = {
  * gsap-skills: gsap-react useGSAP + scope + contextSafe, gsap-performance IO trigger + lazy plugin).
  *
  * - Lines rise through masks: yPercent 105 → 0 and rotation 1.5° → 0 (origin 0 100%), expo.out,
- *   stagger 0.08 (SPEC §3.12). `.split-line` has padding-block/margin-block 0.1em (descenders).
+ *   stagger 0.08 (SPEC §3.12). `.split-line` has padding-block/margin-block 0.1em / 0.2em (descenders).
  * - Lazy: split only when the heading enters the viewport (observeOnce). SplitText is loaded on
  *   demand (loadSplitText), warmed in an idle callback after mount. Until it is split the heading
  *   is hidden by `[data-split]` (globals.css: only under :root.js + motion); a failed load shows it.

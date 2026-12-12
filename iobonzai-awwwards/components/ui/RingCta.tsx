@@ -13,7 +13,8 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
  * The demo band's CTA (SPEC §4.8). Server component; client leaves: Magnet and DemoCtaLink.
  *
  * - ≥768: the demo link is a white circle (200 px, 160 on md) with cobalt "Book my demo" and an
- *   arrow, in a Magnet (fine pointer + motion only), morphing into the /demo form card on click
+ *   arrow, in a Magnet (≥1024, fine pointer + motion only; below 1024 it writes nothing, so the
+ *   160 px circle on md and the full-width pill stay put), morphing into the /demo form card on click
  *   (DemoCtaLink `morph`). Around it an aria-hidden SVG ring repeats
  *   `${cta.primary.label} · ${cta.reassurance} ·\u00a0` along a textPath, uppercase mono, cyan.
  *   The ring turns once over the whole page scroll (CSS animation-timeline: scroll(root), fxl,
@@ -51,7 +52,7 @@ export default function RingCta({ className = "" }: { className?: string }) {
           </textPath>
         </text>
       </svg>
-      <Magnet className="max-md:block max-md:w-full">
+      <Magnet desktopOnly className="max-md:block max-md:w-full">
         <DemoCtaLink
           href={demoBand.cta.href}
           morph
