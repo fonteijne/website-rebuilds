@@ -15,7 +15,7 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
  * - ≥768: the demo link is a white circle (200 px, 160 on md) with cobalt "Book my demo" and an
  *   arrow, in a Magnet (fine pointer + motion only), morphing into the /demo form card on click
  *   (DemoCtaLink `morph`). Around it an aria-hidden SVG ring repeats
- *   `${cta.primary.label} · ${cta.reassurance} · ` along a textPath, uppercase mono, cyan.
+ *   `${cta.primary.label} · ${cta.reassurance} ·\u00a0` along a textPath, uppercase mono, cyan.
  *   The ring turns once over the whole page scroll (CSS animation-timeline: scroll(root), fxl,
  *   compositor; app/styles/s-usecases-band.css). Static under reduced motion / toggle / FX_LITE.
  * - <768: the same link is a full-width white pill (52 px); the ring is hidden.
@@ -24,7 +24,8 @@ const CIRCUMFERENCE = 2 * Math.PI * R;
  *   the link sets --focus to cobalt for the cursor and keeps a white focus outline itself).
  */
 export default function RingCta({ className = "" }: { className?: string }) {
-  const line = `${cta.primary.label} · ${cta.reassurance} · `;
+  // Ends in a no-break space: SVG collapses a trailing plain space, which closed the seam ("·BOOK").
+  const line = `${cta.primary.label} · ${cta.reassurance} ·\u00a0`;
 
   return (
     <div

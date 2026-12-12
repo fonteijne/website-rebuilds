@@ -223,7 +223,8 @@ export default function Masthead() {
             className="masthead-logo flex h-11 shrink-0 items-center"
             onClick={close}
           >
-            <Logo className="h-[26px] w-auto lg:h-[30px]" />
+            {/* Height in app/styles/chrome.css (.masthead-logo svg; 34–44 px by viewport width). */}
+            <Logo className="w-auto" />
           </HomeLink>
 
           <ChapterNav />
@@ -251,7 +252,9 @@ export default function Masthead() {
               <span className="sr-only">{cta.expert.label}: </span>
               {site.phone}
             </a>
-            <Magnet strength={4} padding={40}>
+            {/* Magnet only ≥1024: below that the menu toggle sits 8 px away and a pull toward it would
+                cover it. The 24 px reach stays within the gap to the phone link, so it never overlaps. */}
+            <Magnet strength={5} padding={24} className="max-lg:[&>div]:transform-none!">
               <DemoCtaLink
                 href={cta.header.href}
                 className={btnClass("primary", "compact", "masthead-cta")}

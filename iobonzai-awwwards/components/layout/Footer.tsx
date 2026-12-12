@@ -1,6 +1,7 @@
 import { cta, footer, nav, site, ui } from "@/lib/content";
 import { a11y } from "@/lib/content";
 import Icon from "@/components/ui/Icon";
+import { brand } from "@/components/ui/BrandText";
 import HomeLink, { PageLink } from "@/components/ui/HomeLink";
 import DemoCtaLink from "@/components/ui/DemoCtaLink";
 import { BtnInner, btnClass } from "@/components/ui/Button";
@@ -91,7 +92,7 @@ export default function Footer() {
             </div>
 
             <div>
-              <h2 className="label">{ui.footer.io}</h2>
+              <h2 className="label">{brand(ui.footer.io)}</h2>
               <ul className="mt-5 space-y-1">
                 <li>
                   <a href={site.parent.url} target="_blank" rel="noopener noreferrer" className="footer-link gap-2">

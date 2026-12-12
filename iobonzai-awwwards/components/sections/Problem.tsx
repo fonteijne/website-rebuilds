@@ -194,9 +194,7 @@ export default function Problem() {
               </ul>
             </div>
 
-            {/* data-inview="scene": InViewRoot sets data-in on entry; only the panels-mode one-shot
-                (below 1024, with motion) uses it. */}
-            <div className="after" data-inview="scene">
+            <div className="after">
               <p className="scene-label label">{brand(d.afterLabel)}</p>
               <ul className="slugs-dup" aria-hidden="true">
                 {d.silos.map((silo, i) => (
@@ -209,11 +207,17 @@ export default function Problem() {
                   </li>
                 ))}
               </ul>
-              <div className="layer-bar" aria-hidden="true" />
-              <p className="hub">
-                <AssemblingMark mode="scene" idSuffix="hub" className="w-8 shrink-0" />
-                <strong className="font-semibold">{d.hub}</strong> <span>{d.hubCaption}</span>
-              </p>
+              {/* The payoff (bar + hub) is the panels-mode trigger: InViewRoot sets data-in on it when
+                  its top passes 90 % of the viewport, and the CSS plays the whole "With" panel from
+                  .after:has(> .payoff[data-in]), so the bar grows and the mark gathers on screen
+                  (below 1024, with motion). display: contents in stage mode. */}
+              <div className="payoff" data-inview="scene">
+                <div className="layer-bar" aria-hidden="true" />
+                <p className="hub">
+                  <AssemblingMark mode="scene" idSuffix="hub" className="w-8 shrink-0" />
+                  <strong className="font-semibold">{d.hub}</strong> <span>{d.hubCaption}</span>
+                </p>
+              </div>
               <ul className="after-points grid gap-2">
                 {d.afterPoints.map((point) => (
                   <li key={point} className="flex items-start gap-2 leading-snug">

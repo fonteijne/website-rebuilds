@@ -95,6 +95,18 @@
 }
 
 /*
+ * The row the pointer enters snaps to full opacity (no 0.72 → 1 fade), so its night band never
+ * shows grey while it slides in (§4.6: no colour transition in the hover band). The opacity and
+ * its transition sit on the row's children, so this targets them (0,6,0 beats the 0,5,0 rule
+ * above). Scroll-spy changes and the row the pointer leaves keep the eased fade.
+ */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .uc .uc-row:hover :is(.fig, .uc-kbox, .uc-title, .uc-body) {
+    transition: none;
+  }
+}
+
+/*
  * Hover band (≥1024, fine pointer): a night band in each kicker box, parked below the box; its
  * sand duplicate of the kicker is parked the opposite way, so the two cancel out while the band
  * moves (GSAP: yPercent; y is zeroed at setup). Never catches the pointer (text stays selectable).
@@ -152,8 +164,11 @@
 /*
  * Spot flood: the section is transparent and one layer behind its content carries the cobalt.
  * Resting state (phones, reduced motion, toggle, FX_LITE, no view timelines): full-bleed.
- * ≥1024 with scroll effects: inset(0 3.33vw) → inset(0) while the section enters (entry 0–90 %).
- * Only this layer is clipped; the text is never inside the clipped margin (page margin = 3.33vw).
+ * ≥1024 with scroll effects: the plate opens from inset(clamp(3rem, 12vh, 8rem) 3.33vw) to
+ * inset(0) between entry 0 % and cover 45 % (gate-12 remedy "scale up the spot floods"; §4.8 had
+ * inset(0 3.33vw) over entry 0–90 %, see README Deviations). Only this layer is clipped, and the
+ * text never sits in the clipped band: the vertical inset is ≤ 8rem (128 px) and the section's
+ * block padding is ≥ 146 px at ≥1024; the side inset equals the page margin.
  */
 #see-it {
   background: transparent;
@@ -163,7 +178,7 @@
 }
 @keyframes see-it-flood {
   from {
-    clip-path: inset(0 3.33vw);
+    clip-path: inset(clamp(3rem, 12vh, 8rem) 3.33vw);
   }
   to {
     clip-path: inset(0);
@@ -174,7 +189,7 @@
     :root:not([data-motion="off"]):not([data-fx-lite]) #see-it .see-it-flood {
       animation: see-it-flood linear both;
       animation-timeline: view();
-      animation-range: entry 0% entry 90%;
+      animation-range: entry 0% cover 45%;
     }
   }
 }

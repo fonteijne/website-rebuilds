@@ -47,6 +47,22 @@
 .masthead[data-open] .masthead-bar {
   border-bottom-color: var(--rule);
 }
+/*
+ * Logo height (site 1: 44 px). SPEC §3.4 had 26 / 30, which left the wordmark ≈ 6 px tall (the
+ * viewBox padding); README Deviations.
+ * - Below 1024: 34 px at 320 (the most that fits beside the CTA and the menu button there, 13 px
+ *   gap), growing 1 px per 4 px of width to 44 px at 360 and up (the gap only grows).
+ * - From 1024 the bar also holds Contents and the nav (24 px minimum gap): 38 px at 1024 (the most
+ *   that fits), growing to 44 px at 1100 and up, so there is no step at 1100.
+ */
+.masthead-logo svg {
+  height: clamp(34px, calc(34px + (100vw - 320px) / 4), 44px);
+}
+@media (min-width: 1024px) {
+  .masthead-logo svg {
+    height: clamp(38px, calc(38px + (100vw - 1024px) * 6 / 76), 44px);
+  }
+}
 /* The logo box spans two grid columns where the bar has room for it (Contents, nav, phone, CTA). */
 @media (min-width: 1440px) {
   .masthead-logo {

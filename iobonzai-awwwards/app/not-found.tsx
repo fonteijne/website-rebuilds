@@ -11,14 +11,18 @@ export const metadata: Metadata = { title: notFound.title };
 
 /**
  * 404 (SPEC §5), paper, laid out like a chapter opener: a full-width rule with a registration
- * mark, the numeral in cols 1–3 and the H1 in cols 4–11 (stacked below 1024), then the text and
+ * mark, the numeral in cols 1–4 and the H1 in cols 5–12 (stacked below 1024), then the text and
  * the way home.
  *
  * Server only on purpose: the root not-found is sent with every route, so it adds no client JS
  * beyond the layout (HomeLink is already in the layout bundle via the masthead and footer).
- * - The aria-hidden "404" is a RegisteredTitle line (.reg-line with data-text) at --fs-page,
- *   weight 200, in intro mode: its cobalt/sky plates register once in CSS (skipped once the cover
- *   intro was seen this session, html[data-intro=seen]); none under reduced motion.
+ * - The aria-hidden "404" is a RegisteredTitle line (.reg-line with data-text) at --fs-numeral
+ *   (.fs-numeral: weight 200, 155 px at 1024, 205 at 1440, 13rem max), in intro mode: its
+ *   cobalt/sky plates register once in CSS (skipped once the cover intro was seen this session,
+ *   html[data-intro=seen]); none under reduced motion. §5 had --fs-page (97 px at 1440 next to an
+ *   83 px H1, so the page read flat; gate-12 remedy, README Deviations). At that size "404" is
+ *   ≈ 1.74 em wide (270 px at 1024), more than cols 1–3 (221 px), so the numeral takes cols 1–4 and
+ *   the H1 moves to cols 5–12 (same 8-column width).
  * - Next adds noindex.
  */
 export default function NotFound() {
@@ -41,10 +45,10 @@ export default function NotFound() {
             decorative
             mode="intro"
             lines={["404"]}
-            className="fs-page tabular col-span-full font-extralight lg:col-span-3"
+            className="fs-numeral tabular col-span-full lg:col-span-4"
           />
 
-          <div className="col-span-full mt-6 lg:col-span-8 lg:col-start-4 lg:mt-0">
+          <div className="col-span-full mt-6 lg:col-span-8 lg:col-start-5 lg:mt-0">
             <h1 id="not-found-title" className="fs-h2">
               {notFound.title}
             </h1>

@@ -41,6 +41,24 @@ const reasonImg = (key: ImageKey) =>
     style: { objectFit: "contain" },
   }).props;
 
+/**
+ * No lone last word at ≥1024 ("Accelerate marketing / performance"): the last two words of a
+ * three-plus-word title in an lg:whitespace-nowrap span (component only, the copy is unchanged).
+ * Not below 1024: "marketing performance" is ≈ 319 px at 32 px, wider than the 230–300 px title
+ * box on 320–390 phones. The space before the span belongs to the preceding text node, so it stays
+ * in the accessible name (see Problem.tsx keepLastWords).
+ */
+function reasonTitle(text: string) {
+  const words = text.split(" ");
+  if (words.length < 3 || text.includes("iO")) return brand(text);
+  return (
+    <>
+      {`${words.slice(0, -2).join(" ")} `}
+      <span className="lg:whitespace-nowrap">{words.slice(-2).join(" ")}</span>
+    </>
+  );
+}
+
 export default function Why() {
   return (
     <section
@@ -80,14 +98,17 @@ export default function Why() {
                   </div>
 
                   <div className="why-body grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-x-(--gutter) gap-y-8">
-                    <div className="col-span-full lg:col-span-6">
+                    <div className="col-span-full lg:col-span-7">
                       <h3
                         id={titleId}
                         className="text-[clamp(2rem,1rem+2.6vw,3.5rem)] font-light leading-[1.05] tracking-[-0.03em] text-night"
                       >
-                        {brand(reason.title)}
+                        {reasonTitle(reason.title)}
                       </h3>
-                      <p className="mt-5 max-w-[46ch] text-[1.125rem] leading-[1.6] text-slate lg:mt-6">
+                      {/* The title box spans cols 1–7 (no lone last word); the body keeps the
+                          cols 1–6 measure (6 of 7 columns: 100% · 6/7 − gutter/7), so it never
+                          runs up to the figure in cols 8–12 (≥ 1 column + gutter of air). */}
+                      <p className="mt-5 max-w-[46ch] text-[1.125rem] leading-[1.6] text-slate lg:mt-6 lg:max-w-[min(46ch,calc(100%_*_6_/_7_-_var(--gutter)_/_7))]">
                         {brand(reason.body)}
                       </p>
                     </div>
