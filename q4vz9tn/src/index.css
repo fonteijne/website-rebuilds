@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Tokens overgenomen uit OpenWork (different-ai/openwork, commit b998d4a, MIT):
+ * apps/app/src/app/index.css, styles/colors.css. De schalen zijn Radix Colors (MIT).
+ * Dit is het vertrekpunt; het eigen design system vervangt deze waarden.
+ */
+:root {
+  color-scheme: light;
+  --slate-1: #fcfcfd; --slate-2: #f9f9fb; --slate-3: #f0f0f3; --slate-4: #e8e8ec; --slate-5: #e0e1e6; --slate-6: #d9d9e0;
+  --slate-7: #cdced6; --slate-8: #b9bbc6; --slate-9: #8b8d98; --slate-10: #80838d; --slate-11: #60646c; --slate-12: #1c2024;
+  --blue-1: #fbfdff; --blue-2: #f4faff; --blue-3: #e6f4fe; --blue-4: #d5efff; --blue-5: #c2e5ff; --blue-6: #acd8fc;
+  --blue-7: #8ec8f6; --blue-8: #5eb1ef; --blue-9: #0090ff; --blue-10: #0588f0; --blue-11: #0d74ce; --blue-12: #113264;
+  --amber-1: #fefdfb; --amber-2: #fefbe9; --amber-3: #fff7c2; --amber-4: #ffee9c; --amber-5: #fbe577; --amber-6: #f3d673;
+  --amber-7: #e9c162; --amber-8: #e2a336; --amber-9: #ffc53d; --amber-10: #ffba18; --amber-11: #ab6400; --amber-12: #4f3422;
+  --red-1: #fffcfc; --red-2: #fff7f7; --red-3: #feebec; --red-4: #ffdbdc; --red-5: #ffcdce; --red-6: #fdbdbe;
+  --red-7: #f4a9aa; --red-8: #eb8e90; --red-9: #e5484d; --red-10: #dc3e42; --red-11: #ce2c31; --red-12: #641723;
+  --green-1: #fbfefc; --green-2: #f4fbf6; --green-3: #e6f6eb; --green-4: #d6f1df; --green-5: #c4e8d1; --green-6: #adddc0;
+  --green-7: #8eceaa; --green-8: #5bb98b; --green-9: #30a46c; --green-10: #2b9a66; --green-11: #218358; --green-12: #193b2d;
+  --indigo-1: #fdfdfe; --indigo-2: #f7f9ff; --indigo-3: #edf2fe; --indigo-4: #e1e9ff; --indigo-5: #d2deff; --indigo-6: #c1d0ff;
+  --indigo-7: #abbdf9; --indigo-8: #8da4ef; --indigo-9: #3e63dd; --indigo-10: #3358d4; --indigo-11: #3a5bc7; --indigo-12: #1f2d5c;
+  --radius: 0.45rem;
+  --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+  --shell-shadow: 0 10px 30px rgba(15, 23, 42, 0.06);
+  --dls-secondary-rgb: 96 100 108;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --slate-1: #111113; --slate-2: #18191b; --slate-3: #212225; --slate-4: #272a2d; --slate-5: #2e3135; --slate-6: #363a3f;
+  --slate-7: #43484e; --slate-8: #5a6169; --slate-9: #696e77; --slate-10: #777b84; --slate-11: #b0b4ba; --slate-12: #edeef0;
+  --blue-1: #0d1520; --blue-2: #111927; --blue-3: #0d2847; --blue-4: #003362; --blue-5: #004074; --blue-6: #104d87;
+  --blue-7: #205d9e; --blue-8: #2870bd; --blue-9: #0090ff; --blue-10: #3b9eff; --blue-11: #70b8ff; --blue-12: #c2e6ff;
+  --amber-1: #16120c; --amber-2: #1d180f; --amber-3: #302008; --amber-4: #3f2700; --amber-5: #4d3000; --amber-6: #5c3d05;
+  --amber-7: #714f19; --amber-8: #8f6424; --amber-9: #ffc53d; --amber-10: #ffd60a; --amber-11: #ffca16; --amber-12: #ffe7b3;
+  --red-1: #191111; --red-2: #201314; --red-3: #3b1219; --red-4: #500f1c; --red-5: #611623; --red-6: #72232d;
+  --red-7: #8c333a; --red-8: #b54548; --red-9: #e5484d; --red-10: #ec5d5e; --red-11: #ff9592; --red-12: #ffd1d9;
+  --green-1: #0e1512; --green-2: #121b17; --green-3: #132d21; --green-4: #113b29; --green-5: #174933; --green-6: #20573e;
+  --green-7: #28684a; --green-8: #2f7c57; --green-9: #30a46c; --green-10: #33b074; --green-11: #3dd68c; --green-12: #b1f1cb;
+  --indigo-1: #11131f; --indigo-2: #141726; --indigo-3: #182449; --indigo-4: #1d2e62; --indigo-5: #253974; --indigo-6: #304384;
+  --indigo-7: #3a4f97; --indigo-8: #435db1; --indigo-9: #3e63dd; --indigo-10: #5472e4; --indigo-11: #9eb1ff; --indigo-12: #d6e1ff;
+  --card-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
+  --shell-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --dls-secondary-rgb: 176 180 186;
+}
+
+:root {
+  --background: var(--slate-1);
+  --foreground: var(--slate-12);
+  --muted: var(--slate-3);
+  --muted-foreground: var(--slate-11);
+  --border: var(--slate-5);
+  --input: var(--slate-6);
+  --ring: var(--slate-8);
+  --primary: var(--blue-9);
+  --sidebar: var(--slate-2);
+  /* Eigen afwijking: stap 11 haalt op getinte vlakken net geen 4,5:1, daarom iets naar stap 12 gemengd. */
+  --text-info: color-mix(in oklab, var(--blue-11) 82%, var(--blue-12));
+  --text-wait: color-mix(in oklab, var(--amber-11) 82%, var(--amber-12));
+  --text-ok: color-mix(in oklab, var(--green-11) 82%, var(--green-12));
+  --text-bad: color-mix(in oklab, var(--red-11) 82%, var(--red-12));
+}
+
+@theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, ui-sans-serif, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.5;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-sidebar: var(--sidebar);
+  --color-info: var(--text-info); --color-wait: var(--text-wait); --color-ok: var(--text-ok); --color-bad: var(--text-bad);
+  --color-slate-1: var(--slate-1); --color-slate-2: var(--slate-2); --color-slate-3: var(--slate-3); --color-slate-4: var(--slate-4); --color-slate-5: var(--slate-5); --color-slate-6: var(--slate-6); --color-slate-7: var(--slate-7); --color-slate-8: var(--slate-8); --color-slate-9: var(--slate-9); --color-slate-10: var(--slate-10); --color-slate-11: var(--slate-11); --color-slate-12: var(--slate-12);
+  --color-blue-1: var(--blue-1); --color-blue-2: var(--blue-2); --color-blue-3: var(--blue-3); --color-blue-4: var(--blue-4); --color-blue-5: var(--blue-5); --color-blue-6: var(--blue-6); --color-blue-7: var(--blue-7); --color-blue-8: var(--blue-8); --color-blue-9: var(--blue-9); --color-blue-10: var(--blue-10); --color-blue-11: var(--blue-11); --color-blue-12: var(--blue-12);
+  --color-amber-1: var(--amber-1); --color-amber-2: var(--amber-2); --color-amber-3: var(--amber-3); --color-amber-4: var(--amber-4); --color-amber-5: var(--amber-5); --color-amber-6: var(--amber-6); --color-amber-7: var(--amber-7); --color-amber-8: var(--amber-8); --color-amber-9: var(--amber-9); --color-amber-10: var(--amber-10); --color-amber-11: var(--amber-11); --color-amber-12: var(--amber-12);
+  --color-red-1: var(--red-1); --color-red-2: var(--red-2); --color-red-3: var(--red-3); --color-red-4: var(--red-4); --color-red-5: var(--red-5); --color-red-6: var(--red-6); --color-red-7: var(--red-7); --color-red-8: var(--red-8); --color-red-9: var(--red-9); --color-red-10: var(--red-10); --color-red-11: var(--red-11); --color-red-12: var(--red-12);
+  --color-green-1: var(--green-1); --color-green-2: var(--green-2); --color-green-3: var(--green-3); --color-green-4: var(--green-4); --color-green-5: var(--green-5); --color-green-6: var(--green-6); --color-green-7: var(--green-7); --color-green-8: var(--green-8); --color-green-9: var(--green-9); --color-green-10: var(--green-10); --color-green-11: var(--green-11); --color-green-12: var(--green-12);
+  --color-indigo-1: var(--indigo-1); --color-indigo-2: var(--indigo-2); --color-indigo-3: var(--indigo-3); --color-indigo-4: var(--indigo-4); --color-indigo-5: var(--indigo-5); --color-indigo-6: var(--indigo-6); --color-indigo-7: var(--indigo-7); --color-indigo-8: var(--indigo-8); --color-indigo-9: var(--indigo-9); --color-indigo-10: var(--indigo-10); --color-indigo-11: var(--indigo-11); --color-indigo-12: var(--indigo-12);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--sidebar);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled), summary { cursor: pointer; }
+  summary { list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  :focus-visible { outline: 2px solid var(--blue-9); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.012em; }
+}
+
+/* Rustige glans over tekst van een lopende stap. Bron: ow-text-shimmer in OpenWork. */
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+@utility shimmer {
+  background-image: linear-gradient(90deg, rgb(var(--dls-secondary-rgb) / 0.95) 0 42%, var(--foreground) 50%, rgb(var(--dls-secondary-rgb) / 0.95) 58% 100%);
+  background-size: 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.4s steps(48, end) infinite;
+}
+
+@keyframes appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@utility appear { animation: appear 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
+  .shimmer { background-image: none; color: var(--muted-foreground); animation: none; }
+}
