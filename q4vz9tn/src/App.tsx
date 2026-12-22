@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { ArrowLeftRight, BookOpenCheck, CircleAlert, FileCheck2, LayoutList, ListTodo, Menu, MessageCircleQuestionMark, MessagesSquare, Moon, Palette, RefreshCcw, ShieldCheck, Sun, TextAlignStart, X } from 'lucide-react'
 import { byId, families, familyOf } from './content/catalog'
 import { Link, usePath } from './router'
+import { LoadGuard } from './ui/LoadGuard'
 import { cx } from './ui/primitives'
 
 const Overview = lazy(() => import('./pages/Overview'))
@@ -82,7 +83,7 @@ export function App() {
         <div className="flex h-full flex-col gap-2 p-3"><button type="button" aria-label="Menu sluiten" onClick={() => dialog.current?.close()} className="ms-auto grid size-11 place-items-center rounded-lg"><X className="size-5" aria-hidden /></button><Nav active={active} /></div>
       </dialog>
       <main id="inhoud" ref={main} tabIndex={-1} className="min-w-0 bg-background px-4 py-8 outline-none sm:px-8 lg:my-2 lg:me-2 lg:min-h-[calc(100dvh-1rem)] lg:rounded-2xl lg:border lg:border-border lg:px-12 lg:py-12">
-        <div className="mx-auto max-w-5xl"><Suspense fallback={<div className="min-h-dvh" />}>{node}</Suspense></div>
+        <div className="mx-auto max-w-5xl"><LoadGuard key={path}><Suspense fallback={<div className="min-h-dvh" role="status"><span className="sr-only">Pagina laden</span></div>}>{node}</Suspense></LoadGuard></div>
       </main>
     </div>
   )
