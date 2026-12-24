@@ -49,6 +49,7 @@ export function App() {
 
   return (
     <div className="app" data-patterns={patterns || undefined}>
+      <div className="top-edge" aria-hidden="true" />
       {route ? (
         <Loader key={`${route.tier}:${route.level}`} {...route} onDialog={setDialog} />
       ) : (
