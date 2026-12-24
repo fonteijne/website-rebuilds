@@ -58,6 +58,7 @@ function readRewards(saved: Partial<Rewards> | undefined, levels: Store['levels'
     bowl: validCount(saved.bowl) ? Math.min(saved.bowl, BOWL - 1) : newRewards.bowl,
     cats: Object.fromEntries(Object.entries(saved.cats ?? {}).filter(([, visits]) => validCount(visits))),
     best: Object.fromEntries(Object.entries(saved.best ?? {}).filter(([, seconds]) => validCount(seconds))),
+    fresh: Array.isArray(saved.fresh) ? saved.fresh.filter((id) => typeof id === 'string') : [],
     days: Array.isArray(saved.days) ? saved.days.filter((day) => typeof day === 'string') : [],
   };
 }
@@ -109,6 +110,9 @@ window.addEventListener('storage', (event) => {
   state = read();
   emit();
 });
+
+// De app blijft op het beginscherm dagen open: na terugkeer kan het een andere dag zijn.
+document.addEventListener('visibilitychange', emit);
 
 export function useStore<T>(select: (store: Store) => T): T {
   return useSyncExternalStore(

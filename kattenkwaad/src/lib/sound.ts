@@ -3,7 +3,7 @@ import { getStore } from './store.ts';
 /** Alle geluiden zijn gesynthetiseerd: geen bestanden, dus geen extra laadtijd. */
 let context: AudioContext | null = null;
 
-/** Browsers staan geluid pas toe na een aanraking. */
+/** Browsers staan geluid pas toe na een aanraking. Bij touch telt loslaten of klikken daarvoor, niet het neerzetten van je vinger. */
 export function unlockSound() {
   if (!getStore().settings.sound) return;
   try {
@@ -29,7 +29,18 @@ interface Note {
 }
 
 function play(notes: Note[]) {
-  if (!context || context.state !== 'running' || !getStore().settings.sound) return;
+  if (!context || !getStore().settings.sound) return;
+  if (context.state !== 'running') {
+    // Net ontgrendeld of terug van een telefoontje: speel alsnog, mits het nog bij de zet hoort.
+    const asked = performance.now();
+    void context.resume().then(
+      () => {
+        if (context?.state === 'running' && performance.now() - asked < 300) play(notes);
+      },
+      () => {},
+    );
+    return;
+  }
   for (const { pitch, at = 0, length, volume, type = 'triangle' } of notes) {
     const start = context.currentTime + at;
     const osc = context.createOscillator();

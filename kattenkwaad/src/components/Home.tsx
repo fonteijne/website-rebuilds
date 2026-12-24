@@ -24,10 +24,11 @@ const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
 
 /** Voortgang naar de volgende kat en de speeldagen van deze week. Gemiste dagen kosten niets. */
 function RewardCard() {
-  const { bowl, cats, days } = useStore((store) => store.rewards);
-  const today = dayKey(new Date());
+  const { bowl, cats, days, fresh } = useStore((store) => store.rewards);
+  const today = useStore(() => dayKey(new Date()));
   const week = weekOf(new Date());
   const played = week.filter((day) => days.includes(day)).length;
+  const chances = week.filter((day) => day >= today && !days.includes(day)).length;
   const left = BOWL - bowl;
   return (
     <a href={ALBUM} className="card reward" onClick={leaveHome}>
@@ -37,12 +38,13 @@ function RewardCard() {
       </span>
       <Bowl filled={bowl} />
       <span className="block text-sm">Nog {left} {left === 1 ? 'brokje' : 'brokjes'} en er komt een kat langs.</span>
-      <span className="week" role="img" aria-label={`Deze week op ${played} ${played === 1 ? 'dag' : 'dagen'} gespeeld`}>
+      {fresh.length > 0 && <strong className="block text-sm">Er zit een nieuwe kat in je album!</strong>}
+      <span className="week" role="img" aria-label={`Deze week op ${played} ${played === 1 ? 'dag' : 'dagen'} een level opgelost`}>
         {week.map((day, i) => (
           <span key={day} data-played={days.includes(day) || undefined} data-today={day === today || undefined}>{DAYS[i]}</span>
         ))}
       </span>
-      {played < WEEK_GOAL && <span className="block text-sm">Speel op {WEEK_GOAL} dagen deze week voor 2 extra brokjes.</span>}
+      {played < WEEK_GOAL && played + chances >= WEEK_GOAL && <span className="block text-sm">Los op {WEEK_GOAL} dagen deze week een level op voor 2 extra brokjes.</span>}
     </a>
   );
 }

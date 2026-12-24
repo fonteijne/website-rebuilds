@@ -43,7 +43,7 @@ export function WinCard({ tier, level, time, outcome }: { tier: TierId; level: n
               <li key={reason} className="chip" data-reason={reason}>+{amount} {TREAT_NAMES[reason]}</li>
             ))}
           </ul>
-          <Bowl from={outcome.bowlBefore} filled={outcome.cat ? BOWL : outcome.bowlAfter} delay={0.7} />
+          <Bowl from={outcome.bowlBefore} filled={outcome.cat && stage === 'box' ? BOWL : outcome.bowlAfter} delay={0.7} />
           <p className="mt-2 mb-3 text-sm">
             {outcome.cat && stage === 'box'
               ? 'De bak is vol. Er zit iemand in de doos!'

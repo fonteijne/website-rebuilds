@@ -43,10 +43,11 @@ npm run icons     # PNG-iconen opnieuw maken uit public/icon.svg (vereist Playwr
 ## Beloningen
 
 - **Elke zet** geeft direct antwoord: een toon die per kat hoger wordt, een golf van kruisjes en een kleine uitbarsting. Een kat die botst klinkt anders; een kat die alleen op de verkeerde plek staat niet, want dat zou de oplossing verklappen.
-- **Elk level** levert brokjes op: 1 tot 3 naar moeilijkheid, 1 extra zonder hint, en in 1 op de 5 levels 2 als verrassing.
-- **Zes brokjes** is een volle bak: dan komt er een kat langs voor het album. Zolang het album niet vol is, is dat altijd een nieuwe.
+- **Elk level** levert brokjes op: 1 tot 3 naar moeilijkheid, 1 extra zonder hint, en in 1 op de 5 levels 2 als verrassing (niet samen met het weekextraatje, zodat de bak nooit te vol raakt).
+- **Zes brokjes** is een volle bak: dan komt er een kat langs voor het album. Zolang het album niet vol is, is dat altijd een nieuwe. Sla je de doos over, dan staat de kat met het label "Nieuw" in het album.
 - **Drie speeldagen in een week** geven 2 extra brokjes. Gemiste dagen kosten niets.
 - Bewust niet ingebouwd: levens, wachttijden, reeksen die je kunt verliezen, meldingen, aankopen en bijna-gewonnen-trucs.
+- Een record telt alleen zonder hints.
 - Alleen je eigen lopende level levert brokjes op, en maar één keer.
 - Geluid is gesynthetiseerd (geen bestanden) en uit te zetten. Trillen kan alleen waar de browser het ondersteunt, dus niet op iPhone.
 

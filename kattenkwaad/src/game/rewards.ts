@@ -10,14 +10,16 @@ export interface Rewards {
   bowl: number;
   /** Ontmoete katten en hoe vaak ze langskwamen. */
   cats: Record<string, number>;
-  /** Snelste tijd per moeilijkheid, in seconden. */
+  /** Nieuwe katten die je nog niet hebt bekeken. */
+  fresh: string[];
+  /** Snelste tijd per moeilijkheid zonder hints, in seconden. */
   best: Partial<Record<TierId, number>>;
   /** Dagen (jjjj-mm-dd) van deze week waarop een level is opgelost. */
   days: string[];
 }
 
 /** De bak begint niet leeg: een klein voorsprongetje werkt motiverender dan nul. */
-export const newRewards: Rewards = { bowl: 2, cats: {}, best: {}, days: [] };
+export const newRewards: Rewards = { bowl: 2, cats: {}, fresh: [], best: {}, days: [] };
 
 export type TreatReason = 'level' | 'noHint' | 'week' | 'surprise';
 
@@ -81,21 +83,24 @@ export function award(
   const treats: Outcome['treats'] = [{ reason: 'level', amount: LEVEL_TREATS[tier] }];
   if (hints === 0) treats.push({ reason: 'noHint', amount: 1 });
   if (before.length < WEEK_GOAL && days.length === WEEK_GOAL) treats.push({ reason: 'week', amount: 2 });
-  if (random() < SURPRISE_CHANCE) treats.push({ reason: 'surprise', amount: 2 });
+  // Nooit samen met het weekextraatje: zo past de rest altijd in de bak en raakt er niets kwijt.
+  else if (random() < SURPRISE_CHANCE) treats.push({ reason: 'surprise', amount: 2 });
 
   const total = rewards.bowl + treats.reduce((sum, { amount }) => sum + amount, 0);
   const cat = total >= BOWL ? pickVisitor(rewards.cats, visitors, random) : null;
   // Nooit twee katten tegelijk: dan verdringen ze elkaars moment.
-  const bowl = cat ? Math.min(total - BOWL, BOWL - 1) : total;
+  const bowl = cat ? total - BOWL : total;
   const best = rewards.best[tier];
+  const clean = hints === 0;
 
   return {
     rewards: {
       bowl,
       cats: cat ? { ...rewards.cats, [cat]: (rewards.cats[cat] ?? 0) + 1 } : rewards.cats,
-      best: { ...rewards.best, [tier]: Math.min(best ?? Infinity, seconds) },
+      fresh: cat && !rewards.cats[cat] ? [...rewards.fresh, cat] : rewards.fresh,
+      best: clean ? { ...rewards.best, [tier]: Math.min(best ?? Infinity, seconds) } : rewards.best,
       days,
     },
-    outcome: { treats, bowlBefore: rewards.bowl, bowlAfter: bowl, cat, record: best !== undefined && seconds < best },
+    outcome: { treats, bowlBefore: rewards.bowl, bowlAfter: bowl, cat, record: clean && best !== undefined && seconds < best },
   };
 }

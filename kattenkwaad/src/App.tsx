@@ -50,7 +50,7 @@ export function App() {
   }, [route]);
 
   return (
-    <div className="app" data-patterns={patterns || undefined} onPointerDownCapture={unlockSound} onKeyDownCapture={unlockSound}>
+    <div className="app" data-patterns={patterns || undefined} onPointerUpCapture={unlockSound} onClickCapture={unlockSound} onKeyDownCapture={unlockSound}>
       <div className="top-edge" aria-hidden="true" />
       {route === 'album' ? (
         <Album />

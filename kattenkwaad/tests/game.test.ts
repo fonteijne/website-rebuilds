@@ -133,6 +133,20 @@ test('beloning: brokjes tellen op, de bak loopt over en levert één kat op', ()
   assert.equal(withHint.outcome.bowlAfter, 3);
   const lucky = award({ ...newRewards, bowl: 5 }, { ...win, tier: 'duivels' }, CATS, () => 0);
   assert.ok(lucky.outcome.cat && lucky.rewards.bowl < BOWL);
+  assert.deepEqual(second.rewards.fresh, [second.outcome.cat]);
+  const helped = award(second.rewards, { ...win, seconds: 1, hints: 3 }, CATS, calm);
+  assert.equal(helped.outcome.record, false);
+  assert.equal(helped.rewards.best.makkelijk, 50);
+});
+
+test('beloning: er raken nooit brokjes kwijt, ook niet als alles tegelijk valt', () => {
+  const full: Rewards = { ...newRewards, bowl: 5, days: ['2026-12-21', '2026-12-22'] };
+  for (const random of [() => 0, () => 0.99]) {
+    const { rewards, outcome } = award(full, { ...win, tier: 'duivels' }, CATS, random);
+    const earned = outcome.treats.reduce((sum, { amount }) => sum + amount, 0);
+    assert.equal(rewards.bowl, full.bowl + earned - BOWL);
+    assert.ok(rewards.bowl < BOWL);
+  }
 });
 
 test('album: geen dubbele kat zolang er nog onbekende zijn, daarna komen bekenden terug', () => {
