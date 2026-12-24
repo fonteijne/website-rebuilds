@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
+import { memoryStore, respond } from './server/room.js';
 
 /**
  * Schrijft na de build dist/sw.js op basis van src/sw.js, met de volledige bestandslijst
@@ -37,6 +38,27 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** Lokaal draait /api/room mee met opslag in het geheugen, zodat samen spelen zonder Redis te testen is. */
+function localApi(): Plugin {
+  const store = memoryStore();
+  const handler: Connect.NextHandleFunction = async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const body = req.method === 'POST' ? Buffer.concat(chunks).toString() : undefined;
+    const response = await respond(
+      new Request('http://localhost/api/room', { method: req.method, body }),
+      store,
+    );
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(await response.text());
+  };
+  return {
+    name: 'local-api',
+    configureServer: (server) => void server.middlewares.use('/api/room', handler),
+    configurePreviewServer: (server) => void server.middlewares.use('/api/room', handler),
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [react(), serviceWorker(), localApi()],
 });

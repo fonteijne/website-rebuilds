@@ -8,9 +8,11 @@ import {
   GearIcon,
   HistoryIcon,
   NewIcon,
+  PeopleIcon,
 } from './components/Icons.tsx';
 import { Modal } from './components/Modal.tsx';
 import { PointTile } from './components/PointTile.tsx';
+import { Ranking, Together } from './components/Together.tsx';
 import { ScorePanel } from './components/ScorePanel.tsx';
 import { COLORS, COLOR_FIRST, COLOR_LATER, COLOR_NAMES, LETTERS } from './lib/board.ts';
 import {
@@ -34,6 +36,7 @@ import {
 } from './lib/game.ts';
 import { playSound, type Sound } from './lib/sound.ts';
 import { useStored } from './lib/storage.ts';
+import { useRoom, type RoomView } from './lib/useRoom.ts';
 import { useWakeLock } from './lib/useWakeLock.ts';
 
 interface Settings {
@@ -71,15 +74,38 @@ function announce(before: Game, after: Game, showPoints: boolean): string {
   return parts.join(' · ');
 }
 
+const names = (list: { name: string }[]) => list.map((p) => p.name).join(' en ');
+
+/** De ene regel op de knop voor samen spelen: wie gooit er, of op wie wachten we? */
+function roomStatus(view: RoomView | null, online: boolean) {
+  if (!view) return 'Samen';
+  if (view.outdated) return 'Nieuw spel';
+  if (view.alone && view.me.turns === 0) return `Code ${view.code}`;
+  if (view.allDone) return 'Uitslag';
+  if (!online) return 'Offline';
+  if (view.over || view.behind.length)
+    return view.behind.length > 1 || !view.behind[0] ? 'Even wachten' : `Wacht op ${view.behind[0].name}`;
+  return view.roller?.id === view.me.id ? 'Jij gooit' : `${view.roller?.name} gooit`;
+}
+
+/** Uitnodigingslink: /?spel=ABCD. */
+const invite = (new URLSearchParams(location.search).get('spel') ?? '').toUpperCase();
+const inviteCode = /^[A-Z]{4}$/.test(invite) ? invite : '';
+if (location.search) history.replaceState(null, '', '/');
+
 export function App() {
-  const [game, setGame] = useStored('keer-op-keer:spel', newGame, isGame);
+  const [sheet, setGame] = useStored('keer-op-keer:spel', newGame, isGame);
   const [settings, setSettings] = useStored('keer-op-keer:instellingen', defaultSettings, isSettings);
-  const [dialog, setDialog] = useState<'settings' | 'new' | 'end' | null>(null);
+  const [dialog, setDialog] = useState<
+    'settings' | 'new' | 'end' | 'together' | 'ranking' | 'invited' | null
+  >(inviteCode ? 'together' : null);
+  const [newError, setNewError] = useState('');
   const [toast, setToast] = useState({ text: '', key: 0 });
   const [shake, setShake] = useState<{ cell: number; key: number } | null>(null);
   const portrait = useSyncExternalStore(subscribePortrait, () => portraitQuery.matches);
   const toastTimer = useRef(0);
   const lastPass = useRef(-Infinity);
+  const lastConfirm = useRef(-Infinity);
   useWakeLock(settings.wakeLock);
 
   const sfx = (name: Sound) => settings.sound && playSound(name);
@@ -89,6 +115,59 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast((t) => ({ ...t, text: '' })), 3200);
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  const room = useRoom(sheet, () => setGame(newGame()), (message) => {
+    keepClaims();
+    room.forgetRoom();
+    say(message);
+  });
+  const { view } = room;
+  // Samen bepalen de beurten van de anderen wat er nog te halen is; alleen streep je dat zelf af.
+  const game: Game = view
+    ? { ...sheet, colTaken: view.colTaken, colorTaken: view.colorTaken }
+    : sheet;
+  const keepClaims = () => {
+    if (view) setGame((g) => ({ ...g, colTaken: view.colTaken, colorTaken: view.colorTaken }));
+  };
+
+  // Meld wat er bij de anderen verandert.
+  const seen = useRef<RoomView | null>(null);
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = view;
+    if (!view || before?.code !== view.code || before.me.game !== view.me.game) return;
+    const news = view.others.flatMap((p) => {
+      const old = before.others.find((o) => o.id === p.id);
+      if (!old) return [`${p.name} doet mee`];
+      if (p.game !== view.me.game || old.game !== p.game) return [];
+      return [
+        ...p.cols.flatMap((t, c) => (t !== null && old.cols[c] === null ? [`${p.name}: kolom ${LETTERS[c]} vol`] : [])),
+        ...p.colors.flatMap((t, i) =>
+          t !== null && old.colors[i] === null ? [`${p.name}: alles ${COLOR_NAMES[COLORS[i]]} vol`] : [],
+        ),
+      ];
+    });
+    if (before.last === null && view.last !== null && !view.over) news.push('Dit is de laatste worp!');
+    if (news.length) say(news.join(' · '));
+    if (!before.outdated && view.outdated) setDialog('invited');
+    if (!before.allDone && view.allDone) setDialog('ranking');
+  }, [view, say]);
+
+  /** Waarom je nu niet kunt spelen, of niets. `turn` = ook controleren of de anderen al zover zijn. */
+  const blocked = (turn: boolean): string => {
+    if (!view) return '';
+    if (view.over) return 'Het spel is afgelopen.';
+    if (!turn) return '';
+    if (view.alone && view.me.turns === 0) return `Nog niemand doet mee. De code is ${view.code}.`;
+    // Zonder verbinding weten we niet hoe ver de anderen zijn; dan niet tegenhouden.
+    if (room.online && view.behind.length)
+      return `Wacht op ${names(view.behind)}: nog bezig met worp ${view.me.turns}.`;
+    return '';
+  };
+  const guard = (step: Step, turn = false): Step => {
+    const error = blocked(turn);
+    return error ? { game: sheet, error } : step;
+  };
 
   const apply = ({ game: next, error }: Step, sound: Sound) => {
     if (error) {
@@ -102,35 +181,58 @@ export function App() {
   };
 
   const onCell = (i: number) => {
-    if (!apply(toggleCell(game, i), 'tap')) setShake((s) => ({ cell: i, key: (s?.key ?? 0) + 1 }));
+    if (!apply(guard(toggleCell(sheet, i)), 'tap')) setShake((s) => ({ cell: i, key: (s?.key ?? 0) + 1 }));
   };
 
   const onConfirm = () => {
-    const step = confirmTurn(game);
-    const text = announce(game, step.game, settings.showScore);
+    const step = guard(confirmTurn(sheet), true);
+    const { colTaken, colorTaken } = game;
+    const text = announce(game, { ...step.game, colTaken, colorTaken }, settings.showScore);
     if (!apply(step, text ? 'win' : 'confirm')) return;
-    // De knop wordt nu uitgeschakeld; geef de focus terug aan het bord.
+    lastConfirm.current = performance.now();
+    // De knop verdwijnt nu; geef de focus terug aan het bord.
     document.querySelector<HTMLElement>('.cell[tabindex="0"]')?.focus({ preventScroll: true });
     if (text) say(text);
-    if (isFinished(step.game)) setDialog('end');
+    if (!view && isFinished(step.game)) setDialog('end');
   };
 
   const onPass = () => {
     const now = performance.now();
     if (now - lastPass.current < 500) return; // dubbeltik telt als één beurt
-    if (!apply(passTurn(game), 'confirm')) return;
+    if (!apply(guard(passTurn(sheet), true), 'confirm')) return;
     lastPass.current = now;
     say('Gepast');
   };
 
   const claim = (key: 'colTaken' | 'colorTaken', i: number) => {
-    setGame({ ...game, [key]: toggleAt(game[key], i) });
+    if (view) {
+      say('Bij samen spelen gaat dit vanzelf.');
+      return;
+    }
+    setGame({ ...sheet, [key]: toggleAt(sheet[key], i) });
     sfx('tap');
   };
 
-  const restart = () => {
-    setGame(newGame());
+  const restart = async () => {
+    const error = view ? await room.nextGame() : '';
+    setNewError(error);
+    if (error) return;
+    if (!view) {
+      room.forgetSheet();
+      setGame(newGame());
+    }
     setDialog(null);
+  };
+  const open = (name: typeof dialog) => {
+    setNewError('');
+    setDialog(name);
+  };
+
+  const status = roomStatus(view, room.online);
+  const openRoom = () => {
+    // Een dubbeltik op de bevestigknop komt hier terecht.
+    if (performance.now() - lastConfirm.current < 500) return;
+    open(view?.outdated ? 'invited' : view?.allDone ? 'ranking' : 'together');
   };
 
   const picked = game.pending.length;
@@ -193,7 +295,7 @@ export function App() {
                   className={`joker ${used ? 'crossed' : ''} ${pending ? 'pending' : ''}`}
                   aria-pressed={used || pending}
                   aria-label={`Joker ${i + 1}${used ? ', gebruikt' : pending ? ', gekozen voor deze beurt' : ''}`}
-                  onClick={() => apply(toggleJoker(game, i), 'tap')}
+                  onClick={() => apply(guard(toggleJoker(sheet, i)), 'tap')}
                 >
                   <Bang />
                   {(used || pending) && <CrossMark />}
@@ -211,7 +313,7 @@ export function App() {
             disabled={!canUndo}
             aria-label={`Beurten gespeeld: ${game.history.length}. Stap ongedaan maken`}
             onClick={() => {
-              setGame(undo(game));
+              setGame(undo(sheet));
               sfx('undo');
             }}
           >
@@ -231,7 +333,7 @@ export function App() {
                 aria-pressed={done}
                 aria-label={`Openingsworp ${i + 1}, vrije keuze uit alle dobbelstenen`}
                 onClick={() => {
-                  setGame({ ...game, openings: toggleAt(game.openings, i) });
+                  setGame({ ...sheet, openings: toggleAt(sheet.openings, i) });
                   sfx('tap');
                 }}
               >
@@ -246,7 +348,7 @@ export function App() {
           <button type="button" className="tile" aria-label="Instellingen en uitleg" onClick={() => setDialog('settings')}>
             <GearIcon />
           </button>
-          <button type="button" className="tile" aria-label="Nieuw spel" onClick={() => setDialog('new')}>
+          <button type="button" className="tile" aria-label="Nieuw spel" onClick={() => open('new')}>
             <NewIcon />
           </button>
           <button
@@ -262,23 +364,36 @@ export function App() {
             type="button"
             className="tile pass"
             aria-label="Pas deze beurt"
-            disabled={picked > 0 || isFinished(game)}
+            disabled={picked > 0 || isFinished(game) || !!view?.over}
             onClick={onPass}
           >
             Pas
           </button>
         </div>
 
-        <button
-          type="button"
-          className="confirm"
-          disabled={!picked}
-          aria-label={`Streep ${picked} ${picked === 1 ? 'vakje' : 'vakjes'} af`}
-          onClick={onConfirm}
-        >
-          <CheckIcon />
-          <span>{picked}</span>
-        </button>
+        {picked > 0 ? (
+          <button
+            key="confirm"
+            type="button"
+            className="confirm"
+            aria-label={`Streep ${picked} ${picked === 1 ? 'vakje' : 'vakjes'} af`}
+            onClick={onConfirm}
+          >
+            <CheckIcon />
+            <span>{picked}</span>
+          </button>
+        ) : (
+          <button
+            key="room"
+            type="button"
+            className={`confirm room ${view ? 'active' : ''}`}
+            aria-label={view ? `Samen spelen: ${status}` : 'Samen spelen'}
+            onClick={openRoom}
+          >
+            <PeopleIcon />
+            <span>{status}</span>
+          </button>
+        )}
 
         <div className="toast" role="status">
           {toast.text && <span key={toast.key}>{toast.text}</span>}
@@ -307,6 +422,7 @@ export function App() {
             <li>Begin in kolom H, of naast een vakje dat al is afgestreept. Diagonaal telt niet.</li>
             <li>Joker gebruikt? Tik per jokersteen een uitroepteken aan vóór je bevestigt. Een getaljoker is 1 tot 5.</li>
             <li>Is een medespeler eerder klaar met een kolom of kleur? Tik dan op de hoge waarde om die door te strepen.</li>
+            <li>Of kies Samen: dan koppel je de telefoons met een code en gaat dat vanzelf. Pas ook als je een worp niet gebruikt, zodat de anderen verder kunnen.</li>
             <li>In de eerste 3 worpen kiest iedereen uit alle dobbelstenen. Elke bevestigde of gepaste beurt streept er een af.</li>
             <li>Tik op het oogje om je punten te verbergen voor wie naast je zit.</li>
             <li>Tik op Voortgang om een stap terug te gaan.</li>
@@ -323,7 +439,13 @@ export function App() {
       )}
       {dialog === 'new' && (
         <Modal title="Nieuw spel?" onClose={() => setDialog(null)}>
-          <p>Je huidige scoreblad wordt gewist.</p>
+          <p>
+            Je huidige scoreblad wordt gewist.
+            {view && !view.alone && ' De anderen krijgen de vraag om opnieuw mee te doen.'}
+          </p>
+          <p className="error" role="alert">
+            {newError}
+          </p>
           <div className="actions">
             <button type="button" onClick={() => setDialog(null)}>
               Annuleren
@@ -348,8 +470,40 @@ export function App() {
             <button type="button" className="primary" onClick={() => setDialog(null)}>
               Bekijk scoreblad
             </button>
-            <button type="button" onClick={() => setDialog('new')}>
+            <button type="button" onClick={() => open('new')}>
               Nieuw spel
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog === 'together' && (
+        <Together
+          room={room}
+          initialCode={view ? '' : inviteCode}
+          sheetInUse={sheet.history.length > 0}
+          onLeave={() => {
+            keepClaims();
+            room.leave();
+            setDialog(null);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'ranking' && view?.allDone && (
+        <Ranking view={view} onNew={() => open('new')} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'invited' && view?.outdated && (
+        <Modal title="Nieuw spel gestart" onClose={() => setDialog(null)}>
+          <p>Een medespeler is een nieuw spel begonnen. Doe je mee? Je huidige scoreblad wordt gewist.</p>
+          <p className="error" role="alert">
+            {newError}
+          </p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={restart}>
+              Meedoen
+            </button>
+            <button type="button" onClick={() => setDialog(null)}>
+              Later
             </button>
           </div>
         </Modal>

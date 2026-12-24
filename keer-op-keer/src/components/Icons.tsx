@@ -53,6 +53,12 @@ export const EyeIcon = ({ open }: { open: boolean }) => (
     {!open && <path d="M4 20L20 4" />}
   </svg>
 );
+export const PeopleIcon = () => (
+  <svg {...line}>
+    <circle cx="9" cy="8" r="3.500" />
+    <path d="M2.500 20c0-4 2.800-6.500 6.500-6.500s6.500 2.500 6.500 6.500M16 4.800a3.500 3.500 0 0 1 0 6.400M18 14c2.200.9 3.500 3 3.500 6" />
+  </svg>
+);
 export const CheckIcon = () => (
   <svg {...line} strokeWidth={3.2}>
     <path d="M4.500 12.500l5 5 10-11" />
