@@ -4,14 +4,14 @@ import {
   Bang,
   CheckIcon,
   CrossMark,
+  EyeIcon,
   GearIcon,
   HistoryIcon,
   NewIcon,
-  SoundIcon,
 } from './components/Icons.tsx';
 import { Modal } from './components/Modal.tsx';
 import { PointTile } from './components/PointTile.tsx';
-import { SCORE_KEYS, ScorePanel, type Manual } from './components/ScorePanel.tsx';
+import { ScorePanel } from './components/ScorePanel.tsx';
 import { COLORS, COLOR_FIRST, COLOR_LATER, COLOR_NAMES, LETTERS } from './lib/board.ts';
 import {
   colComplete,
@@ -37,21 +37,15 @@ import { useStored } from './lib/storage.ts';
 import { useWakeLock } from './lib/useWakeLock.ts';
 
 interface Settings {
-  autoScore: boolean;
+  showScore: boolean;
   sound: boolean;
   wakeLock: boolean;
 }
-const defaultSettings = (): Settings => ({ autoScore: true, sound: true, wakeLock: true });
+const defaultSettings = (): Settings => ({ showScore: true, sound: true, wakeLock: true });
 const isSettings = (v: unknown): v is Settings =>
   !!v &&
   typeof v === 'object' &&
   Object.keys(defaultSettings()).every((k) => typeof (v as Record<string, unknown>)[k] === 'boolean');
-
-const emptyManual = (): Manual => ({ bonus: '', columns: '', jokers: '', stars: '', total: '' });
-const isManual = (v: unknown): v is Manual =>
-  !!v &&
-  typeof v === 'object' &&
-  SCORE_KEYS.every((k) => typeof (v as Record<string, unknown>)[k] === 'string');
 
 const portraitQuery = window.matchMedia('(max-aspect-ratio: 1/1)');
 const subscribePortrait = (cb: () => void) => {
@@ -60,16 +54,17 @@ const subscribePortrait = (cb: () => void) => {
 };
 
 /** Wat er door deze beurt vol raakte, als tekst om aan tafel om te roepen. */
-function announce(before: Game, after: Game): string {
+function announce(before: Game, after: Game, showPoints: boolean): string {
+  const points = (n: number) => (showPoints ? `: +${n}` : '');
   const parts = [
     ...LETTERS.flatMap((letter, c) =>
       !colComplete(before, c) && colComplete(after, c)
-        ? [`Kolom ${letter} is vol: +${colPoints(after, c)}`]
+        ? [`Kolom ${letter} is vol${points(colPoints(after, c))}`]
         : [],
     ),
     ...COLORS.flatMap((color, i) =>
       !colorComplete(before, i) && colorComplete(after, i)
-        ? [`Alles ${COLOR_NAMES[color]}: +${colorPoints(after, i)}`]
+        ? [`Alles ${COLOR_NAMES[color]} is vol${points(colorPoints(after, i))}`]
         : [],
     ),
   ];
@@ -79,7 +74,6 @@ function announce(before: Game, after: Game): string {
 export function App() {
   const [game, setGame] = useStored('keer-op-keer:spel', newGame, isGame);
   const [settings, setSettings] = useStored('keer-op-keer:instellingen', defaultSettings, isSettings);
-  const [manual, setManual] = useStored('keer-op-keer:eigen-score', emptyManual, isManual);
   const [dialog, setDialog] = useState<'settings' | 'new' | 'end' | null>(null);
   const [toast, setToast] = useState({ text: '', key: 0 });
   const [shake, setShake] = useState<{ cell: number; key: number } | null>(null);
@@ -113,7 +107,7 @@ export function App() {
 
   const onConfirm = () => {
     const step = confirmTurn(game);
-    const text = announce(game, step.game);
+    const text = announce(game, step.game, settings.showScore);
     if (!apply(step, text ? 'win' : 'confirm')) return;
     // De knop wordt nu uitgeschakeld; geef de focus terug aan het bord.
     document.querySelector<HTMLElement>('.cell[tabindex="0"]')?.focus({ preventScroll: true });
@@ -136,7 +130,6 @@ export function App() {
 
   const restart = () => {
     setGame(newGame());
-    setManual(emptyManual());
     setDialog(null);
   };
 
@@ -185,9 +178,7 @@ export function App() {
 
         <ScorePanel
           game={game}
-          auto={settings.autoScore}
-          manual={manual}
-          onManual={(key, value) => setManual((m) => ({ ...m, [key]: value }))}
+          visible={settings.showScore}
         />
 
         <section className="jokers" aria-labelledby="t-joker">
@@ -261,14 +252,11 @@ export function App() {
           <button
             type="button"
             className="tile"
-            aria-label="Geluid"
-            aria-pressed={settings.sound}
-            onClick={() => {
-              if (!settings.sound) playSound('tap');
-              set('sound')();
-            }}
+            aria-label="Score verbergen"
+            aria-pressed={!settings.showScore}
+            onClick={set('showScore')}
           >
-            <SoundIcon on={settings.sound} />
+            <EyeIcon open={settings.showScore} />
           </button>
           <button
             type="button"
@@ -301,7 +289,6 @@ export function App() {
         <Modal title="Instellingen" onClose={() => setDialog(null)}>
           {(
             [
-              ['autoScore', 'Score automatisch berekenen', 'Uit: vul de scorevakken zelf in.'],
               ['sound', 'Geluid', ''],
               ['wakeLock', 'Scherm aan houden', 'Zolang het scoreblad open is.'],
             ] as const
@@ -321,6 +308,7 @@ export function App() {
             <li>Joker gebruikt? Tik per jokersteen een uitroepteken aan vóór je bevestigt. Een getaljoker is 1 tot 5.</li>
             <li>Is een medespeler eerder klaar met een kolom of kleur? Tik dan op de hoge waarde om die door te strepen.</li>
             <li>In de eerste 3 worpen kiest iedereen uit alle dobbelstenen. Elke bevestigde of gepaste beurt streept er een af.</li>
+            <li>Tik op het oogje om je punten te verbergen voor wie naast je zit.</li>
             <li>Tik op Voortgang om een stap terug te gaan.</li>
             <li>Het spel eindigt na de worp waarin iemand een tweede kleur vol heeft.</li>
           </ul>
@@ -348,12 +336,12 @@ export function App() {
       )}
       {dialog === 'end' && (
         <Modal title="Tweede kleur vol!" onClose={() => setDialog(null)}>
-          {settings.autoScore ? (
+          {settings.showScore ? (
             <p>
               Het spel is afgelopen. Jouw score: <strong className="final">{score(game).total}</strong>
             </p>
           ) : (
-            <p>Het spel is afgelopen. Tel je punten en vul ze in op het scoreblad.</p>
+            <p>Het spel is afgelopen. Tik op het oogje op het scoreblad om je score te tonen.</p>
           )}
           <p>De andere spelers mogen deze worp nog afmaken. Bij gelijke stand wint wie de meeste jokers over heeft.</p>
           <div className="actions">

@@ -271,19 +271,6 @@ h2 {
 .sign { font-size: calc(0.55 * var(--u)); }
 .sign.plus { color: #1fae3b; }
 .sign.minus { color: #e5202f; }
-.score-box input {
-  width: calc(1.15 * var(--u));
-  height: 100%;
-  border: 0;
-  padding: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  font-size: max(16px, 1em); /* kleiner laat iOS inzoomen */
-  text-align: right;
-  outline: none;
-}
-.score-box:focus-within:has(input) { box-shadow: 0 0 0 calc(0.07 * var(--u)) var(--col-b); }
 
 /* Jokers */
 .jokers { --x: 19.5; --yy: -0.08; }

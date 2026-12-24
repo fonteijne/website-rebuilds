@@ -46,10 +46,11 @@ export const NewIcon = () => (
     <path d="M20.500 3.500v5h-5zM3.500 20.500v-5h5z" fill="currentColor" strokeWidth={1.2} />
   </svg>
 );
-export const SoundIcon = ({ on }: { on: boolean }) => (
+export const EyeIcon = ({ open }: { open: boolean }) => (
   <svg {...line}>
-    <path d="M3 9.500v5h3.500L11 19V5L6.500 9.500z" />
-    {on ? <path d="M14.500 9.500a4 4 0 0 1 0 5M17.500 7a8 8 0 0 1 0 10" /> : <path d="M15 9.500l5.500 5.500M20.500 9.500L15 15" />}
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {!open && <path d="M4 20L20 4" />}
   </svg>
 );
 export const CheckIcon = () => (

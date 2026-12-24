@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import { score, type Game } from '../lib/game.ts';
 import { Bang, StarIcon } from './Icons.tsx';
 
-export const SCORE_KEYS = ['bonus', 'columns', 'jokers', 'stars', 'total'] as const;
-export type ScoreKey = (typeof SCORE_KEYS)[number];
-export type Manual = Record<ScoreKey, string>;
+const SCORE_KEYS = ['bonus', 'columns', 'jokers', 'stars', 'total'] as const;
+type ScoreKey = (typeof SCORE_KEYS)[number];
 
 const ROWS: Record<ScoreKey, { sign: string; name: string; label: ReactNode }> = {
   bonus: {
@@ -48,12 +47,18 @@ const ROWS: Record<ScoreKey, { sign: string; name: string; label: ReactNode }> =
 
 interface Props {
   game: Game;
-  auto: boolean;
-  manual: Manual;
-  onManual: (key: ScoreKey, value: string) => void;
+  /** Uit = privacymodus: medespelers naast je zien geen punten. */
+  visible: boolean;
 }
 
-export function ScorePanel({ game, auto, manual, onManual }: Props) {
+const Hidden = () => (
+  <>
+    <span aria-hidden>••</span>
+    <span className="sr-only">verborgen</span>
+  </>
+);
+
+export function ScorePanel({ game, visible }: Props) {
   const values = score(game);
   return (
     <section className="scores" aria-label="Score">
@@ -64,27 +69,12 @@ export function ScorePanel({ game, auto, manual, onManual }: Props) {
             <span className="score-label" aria-hidden>
               {label}
             </span>
-            <label className="tile score-box">
+            <div className="tile score-box">
               <span className={`sign ${sign === '+' ? 'plus' : sign === '-' ? 'minus' : ''}`} aria-hidden>
                 {sign}
               </span>
-              {auto ? (
-                <output aria-label={name}>{values[key]}</output>
-              ) : (
-                <input
-                  aria-label={name}
-                  // iOS heeft geen minteken op het cijfertoetsenbord; het totaal kan negatief zijn.
-                  inputMode={key === 'total' ? 'text' : 'numeric'}
-                  enterKeyHint="done"
-                  autoComplete="off"
-                  value={manual[key]}
-                  onChange={(e) =>
-                    onManual(key, e.target.value.match(key === 'total' ? /^-?\d{0,2}/ : /^\d{0,2}/)![0])
-                  }
-                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                />
-              )}
-            </label>
+              <output aria-label={name}>{visible ? values[key] : <Hidden />}</output>
+            </div>
           </div>
         );
       })}

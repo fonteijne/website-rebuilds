@@ -6,7 +6,7 @@ Interactief scoreblad (PWA) voor het dobbelspel *Keer op Keer* (Duits: *Noch mal
 - **Afstrepen volgens de regels:** 1 tot 5 aansluitende vakjes van één kleur, beginnend in kolom H of horizontaal/verticaal naast een kruisje. Ongeldige vakjes worden geweigerd met uitleg.
 - **Jokers:** maximaal 2 per beurt, samen met de vakjes te bevestigen.
 - **Medespeler eerder klaar?** Tik op de hoge waarde van een kolom of kleur om die door te strepen. Behaalde waarden worden vanzelf omcirkeld.
-- **Score:** automatisch, of (instelling uit) zelf in te vullen.
+- **Score:** wordt altijd automatisch berekend. Het oogje verbergt alle punten (privacymodus), zodat medespelers naast je niet meekijken.
 - **Voortgang:** aantal beurten; tik om een stap terug te gaan. **Beurten 1-2-3:** de eerste drie worpen, waarin iedereen uit alle dobbelstenen kiest.
 - **Einde:** melding zodra je tweede kleur vol is.
 - Liggend is het blad gelijk aan het origineel; staand is het bord een kwartslag gekanteld, zodat de vakjes groot genoeg blijven.
