@@ -25,7 +25,7 @@ React 19, TypeScript, Vite. Bewust zonder Tailwind, GSAP, Lenis en React Bits: h
 - `src/sw.js` + plugin in `vite.config.ts`: service worker met de volledige bestandslijst; een nieuwe versie wordt actief bij de volgende keer openen
 
 ## Samen spelen
-Elke telefoon stuurt alleen naam, aantal beurten en in welke beurt een kolom of kleur vol raakte (en aan het eind de restpunten). Een beurt hoort bij één worp, dus het beurtnummer bepaalt wie eerst was; in dezelfde worp krijgen beiden de hoge waarde. Je kunt pas een nieuwe beurt bevestigen als iedereen de vorige heeft gespeeld of gepast. Zonder verbinding speel je door en wordt de stand later bijgewerkt.
+Elke telefoon stuurt alleen naam, aantal beurten en in welke beurt een kolom of kleur vol raakte (en aan het eind de restpunten). Een beurt hoort bij één worp, dus het beurtnummer bepaalt wie eerst was; in dezelfde worp krijgen beiden de hoge waarde. Je kunt pas een nieuwe beurt bevestigen als iedereen de vorige heeft gespeeld of gepast. Zonder verbinding speel je door en wordt de stand later bijgewerkt. Wie vertrekt, laat zijn volle kolommen en kleuren achter; wie een nieuw spel start, bewaart zijn vorige stand voor de anderen.
 
 De telefoons vragen elke 2 seconden de stand op (10 seconden na 5 minuten stilte, niets op de achtergrond). Kamers verdwijnen 24 uur na de laatste wijziging. Er zijn geen accounts: wie de code kent, kan meedoen.
 

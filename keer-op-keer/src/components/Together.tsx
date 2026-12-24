@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ranking } from '../lib/match.ts';
 import type { RoomApi, RoomView } from '../lib/useRoom.ts';
 import { Modal } from './Modal.tsx';
 
 interface Props {
   room: RoomApi;
-  initialCode: string;
+  /** Code uit een uitnodigingslink, tot daar iets mee gedaan is. */
+  invite: string;
+  onInviteDone: () => void;
   sheetInUse: boolean;
   onLeave: () => void;
   onClose: () => void;
@@ -13,16 +15,43 @@ interface Props {
 
 /** Venster "Samen spelen": kamer maken, meedoen, en zien wie er meedoet. */
 export function Together(props: Props) {
+  const { invite, room } = props;
+  const switching = !!room.view && !!invite && invite !== room.view.code;
   return (
     <Modal title="Samen spelen" onClose={props.onClose}>
-      {props.room.view ? <InRoom {...props} view={props.room.view} /> : <Enter {...props} />}
+      {switching ? (
+        <Switch {...props} code={room.view!.code} />
+      ) : room.view ? (
+        <InRoom {...props} view={room.view} />
+      ) : (
+        <Enter {...props} />
+      )}
     </Modal>
   );
 }
 
-function Enter({ room, initialCode, sheetInUse }: Props) {
+/** Een uitnodiging geopend terwijl je nog in een andere kamer zit. */
+function Switch({ code, invite, onLeave, onInviteDone }: Props & { code: string }) {
+  return (
+    <>
+      <p>
+        Je zit nog in spel <strong>{code}</strong>. Wil je overstappen naar <strong>{invite}</strong>?
+      </p>
+      <div className="actions">
+        <button type="button" onClick={onInviteDone}>
+          Blijven
+        </button>
+        <button type="button" className="primary" onClick={onLeave}>
+          Overstappen
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Enter({ room, invite, onInviteDone, sheetInUse }: Props) {
   const [name, setName] = useState(room.name);
-  const [code, setCode] = useState(initialCode || room.left?.code || '');
+  const [code, setCode] = useState(invite || room.left?.code || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -36,6 +65,7 @@ function Enter({ room, initialCode, sheetInUse }: Props) {
     const failure = await room.enter(name.trim(), joinCode);
     setBusy(false);
     setError(failure);
+    if (!failure) onInviteDone();
   };
   const returning = sheetInUse && !!code && code === room.left?.code;
 
@@ -84,6 +114,30 @@ function Enter({ room, initialCode, sheetInUse }: Props) {
   );
 }
 
+/** Verwijderen vraagt twee losse tikken, zodat een dubbeltik nooit iemand (of twee) verwijdert. */
+function RemoveButton({ name, onRemove }: { name: string; onRemove: () => void }) {
+  const [sure, setSure] = useState(false);
+  const askedAt = useRef(0);
+  return (
+    <button
+      type="button"
+      aria-label={sure ? `${name} echt verwijderen` : `${name} verwijderen`}
+      onBlur={() => setSure(false)}
+      onClick={() => {
+        if (!sure) {
+          askedAt.current = performance.now();
+          setSure(true);
+        } else if (performance.now() - askedAt.current > 400) {
+          setSure(false);
+          onRemove();
+        }
+      }}
+    >
+      {sure ? 'Zeker?' : 'Verwijder'}
+    </button>
+  );
+}
+
 function InRoom({ room, view, onLeave, onClose }: Props & { view: RoomView }) {
   const [message, setMessage] = useState('');
   const share = async () => {
@@ -109,19 +163,15 @@ function InRoom({ room, view, onLeave, onClose }: Props & { view: RoomView }) {
               <strong>{p.name}</strong>
               {p.id === view.me.id && ' (jij)'}
               <small>
-                {p.game !== view.me.game
-                  ? 'Nog niet in dit spel'
-                  : `${p.turns} ${p.turns === 1 ? 'worp' : 'worpen'} gespeeld`}
+                {p.game > view.me.game
+                  ? 'Al in het nieuwe spel'
+                  : p.game < view.me.game
+                    ? 'Nog niet in dit spel'
+                    : `${p.turns} ${p.turns === 1 ? 'worp' : 'worpen'} gespeeld`}
               </small>
             </span>
             {p.id !== view.me.id && (
-              <button
-                type="button"
-                aria-label={`${p.name} verwijderen`}
-                onClick={async () => setMessage(await room.removePlayer(p.id))}
-              >
-                Verwijder
-              </button>
+              <RemoveButton name={p.name} onRemove={async () => setMessage(await room.removePlayer(p.id))} />
             )}
           </li>
         ))}
@@ -145,7 +195,13 @@ function InRoom({ room, view, onLeave, onClose }: Props & { view: RoomView }) {
   );
 }
 
-export function Ranking({ view, onNew, onClose }: { view: RoomView; onNew: () => void; onClose: () => void }) {
+interface RankingProps {
+  view: RoomView;
+  onNew: () => void;
+  onPlayers: () => void;
+  onClose: () => void;
+}
+export function Ranking({ view, onNew, onPlayers, onClose }: RankingProps) {
   const results = ranking(view.inGame);
   const winners = results.filter((r) => r.winner);
   const title =
@@ -176,6 +232,9 @@ export function Ranking({ view, onNew, onClose }: { view: RoomView; onNew: () =>
         </button>
         <button type="button" onClick={onNew}>
           Nieuw spel
+        </button>
+        <button type="button" onClick={onPlayers}>
+          Spelers
         </button>
       </div>
     </Modal>

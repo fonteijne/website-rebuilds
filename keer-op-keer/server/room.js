@@ -3,7 +3,8 @@
 
 /**
  * @typedef {{ game: number, turns: number, cols: (number | null)[], colors: (number | null)[], final: { jokers: number, stars: number } | null }} PlayerState
- * @typedef {PlayerState & { id: string, name: string, joined: number }} Player
+ * @typedef {PlayerState & { id: string, name: string, joined: number, prev?: PlayerState, gone?: boolean }} Player
+ *   prev: stand uit het vorige spel, voor wie daar nog in zit. gone: weg, maar wat hij vol had blijft tellen.
  * @typedef {{
  *   read(key: string): Promise<Record<string, any> | null>,
  *   create(key: string, fields: Record<string, any>): Promise<boolean>,
@@ -53,6 +54,12 @@ const playersOf = (room) =>
     .map(([, player]) => player)
     .sort((a, b) => a.joined - b.joined || (a.id < b.id ? -1 : 1));
 
+/** De stand die een speler achterlaat als hij naar spel `game` gaat. @param {Player | undefined} me @param {number} game */
+const prevOf = (me, game) => {
+  const prev = me && (me.game < game ? me.turns > 0 && parseState(me) : me.prev);
+  return prev ? { prev } : {};
+};
+
 /** @param {string} code @param {Record<string, any>} room */
 const ok = (code, room) => ({
   status: 200,
@@ -94,7 +101,8 @@ export async function handleRoom(store, body) {
   if (!room) return fail(404, 'Dit spel bestaat niet (meer). Controleer de code.');
   const game = Number(room.game);
   /** @type {Player | undefined} */
-  const me = room[field];
+  const known = room[field];
+  const me = known?.gone ? undefined : known;
 
   /** @param {Record<string, any>} fields */
   const save = async (fields) => {
@@ -105,21 +113,25 @@ export async function handleRoom(store, body) {
   switch (body.op) {
     case 'join': {
       if (!name) return fail(400, 'Vul je naam in.');
-      const others = playersOf(room).filter((p) => p.id !== id);
+      const others = playersOf(room).filter((p) => p.id !== id && !p.gone);
       if (others.length >= MAX_PLAYERS) return fail(409, `Dit spel zit vol (${MAX_PLAYERS} spelers).`);
       // Terugkomen met het blad van dit spel mag altijd; nieuw instappen alleen vóór de eerste beurt.
       const state = parseState(body.state);
       const returning = state?.game === game ? state : null;
       if (!returning && others.some((p) => p.game === game && p.turns > 0))
         return fail(409, 'Dit spel is al begonnen. Doe mee zodra er een nieuw spel start.');
-      const joined = me?.joined ?? Date.now();
-      return save({ [field]: { id, name, joined, ...(returning ?? freshState(game)) } });
+      if (state && state.turns > 0 && !returning)
+        return fail(410, 'Er is een nieuw spel begonnen. Tik nog eens op Meedoen om in te stappen.');
+      const joined = known?.joined ?? Date.now();
+      return save({
+        [field]: { id, name, joined, ...(returning ?? freshState(game)), ...prevOf(known, game) },
+      });
     }
     case 'sync': {
       if (!me) return fail(403, 'Je zit niet meer in dit spel.');
       const state = parseState(body.state);
       if (!state || state.game > game) return fail(400, 'Ongeldige aanvraag.');
-      const next = { id, name: me.name, joined: me.joined, ...state };
+      const next = { id, name: me.name, joined: me.joined, ...state, ...prevOf(me, state.game) };
       const same = JSON.stringify(parseState(me)) === JSON.stringify(state);
       return same ? ok(code, room) : save({ [field]: next });
     }
@@ -128,14 +140,27 @@ export async function handleRoom(store, body) {
       // Idempotent: drukken twee spelers tegelijk, dan komen ze in hetzelfde nieuwe spel.
       if (body.game !== game && body.game !== game + 1) return fail(409, 'Er is al een nieuwer spel.');
       const { name: myName, joined } = me;
+      // Vertrokken spelers van nog oudere spellen heeft niemand meer nodig.
+      for (const p of playersOf(room))
+        if (p.gone && p.game < game && body.game > game) {
+          await store.remove(key, `p:${p.id}`);
+          delete room[`p:${p.id}`];
+        }
       return save({
         game: body.game,
-        [field]: { id, name: myName, joined, ...freshState(body.game) },
+        [field]: { id, name: myName, joined, ...freshState(body.game), ...prevOf(me, body.game) },
       });
     }
     case 'remove': {
       if (!me) return fail(403, 'Je zit niet meer in dit spel.');
       const target = `p:${body.target}`;
+      /** @type {Player | undefined} */
+      const leaver = room[target];
+      if (!leaver) return ok(code, room);
+      // Wie zelf vertrekt, stuurt zijn laatste stand mee.
+      const state = target === field ? parseState(body.state) : null;
+      const last = { ...leaver, ...(state?.game === leaver.game ? state : null) };
+      if (last.turns > 0 || last.prev) return save({ [target]: { ...last, gone: true } });
       await store.remove(key, target);
       const { [target]: _gone, ...rest } = room;
       return ok(code, rest);

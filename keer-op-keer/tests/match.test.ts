@@ -4,10 +4,12 @@ import { handleRoom, memoryStore } from '../server/room.js';
 import { CELLS } from '../src/lib/board.ts';
 import { newGame, score, type Game } from '../src/lib/game.ts';
 import {
+  inGameState,
   isDone,
   lastTurn,
   leftovers,
   ranking,
+  rollerOf,
   summarize,
   takenByOthers,
   type Player,
@@ -111,4 +113,70 @@ test('kamer: maximaal 6 spelers', async () => {
   for (let i = 1; i < 6; i++)
     assert.equal((await handleRoom(store, { id: `speler-${i}`, op: 'join', code: body.code, name: 'x' })).status, 200);
   assert.equal((await handleRoom(store, { id: 'speler-6', op: 'join', code: body.code, name: 'x' })).status, 409);
+});
+
+/** Een kamer waarin Anna twee kleuren vol heeft en Bas nog moet. */
+async function startedRoom() {
+  const store = memoryStore();
+  const call = (id: string, body: object) => handleRoom(store, { id: `speler-${id}`, ...body });
+  const { body } = await call('a', { op: 'create', name: 'Anna' });
+  const code = body.code as string;
+  await call('b', { op: 'join', code, name: 'Bas' });
+  const done = sheet([green, blue]);
+  const state = { ...summarize(done, 1), final: leftovers(done) };
+  await call('a', { op: 'sync', code, state });
+  const find = (reply: Awaited<ReturnType<typeof call>>, name: string) =>
+    (reply.body.players as Player[]).find((p) => p.name === name);
+  return { call, code, state, find };
+}
+
+test('nieuw spel: de anderen houden de stand van het vorige spel', async () => {
+  const { call, code, state, find } = await startedRoom();
+  await call('a', { op: 'newgame', code, game: 2 });
+  const again = await call('a', { op: 'sync', code, state: { ...summarize(newGame(), 2), turns: 1 } });
+  const anna = find(again, 'Anna')!;
+  assert.equal(anna.game, 2);
+  assert.deepEqual(inGameState(anna, 1)!.colors, state.colors);
+  assert.deepEqual(inGameState(anna, 1)!.final, state.final);
+  assert.equal(inGameState(anna, 2)!.turns, 1);
+  assert.equal(inGameState(anna, 3), null);
+});
+
+test('vertrekken: wat iemand vol had blijft tellen, terugkomen kan', async () => {
+  const { call, code, state, find } = await startedRoom();
+  await call('a', { op: 'remove', code, target: 'speler-a', state });
+  const anna = find(await call('b', { op: 'sync', code, state: summarize(newGame(), 1) }), 'Anna')!;
+  assert.equal(anna.gone, true);
+  assert.equal(lastTurn([anna]), 1);
+  assert.equal((await call('a', { op: 'sync', code, state })).status, 403);
+  const back = find(await call('a', { op: 'join', code, name: 'Anna', state }), 'Anna')!;
+  assert.equal(back.gone, undefined);
+  assert.equal(back.joined, anna.joined);
+  // weg zonder iets gespeeld te hebben laat geen spoor na
+  const none = await call('a', { op: 'remove', code, target: 'speler-b' });
+  assert.equal(find(none, 'Bas'), undefined);
+});
+
+test('terugkomen met een oud blad waarschuwt eerst', async () => {
+  const { call, code, state } = await startedRoom();
+  await call('a', { op: 'remove', code, target: 'speler-a', state });
+  await call('b', { op: 'newgame', code, game: 2 });
+  assert.equal((await call('a', { op: 'join', code, name: 'Anna', state })).status, 410);
+  assert.equal((await call('a', { op: 'join', code, name: 'Anna' })).status, 200);
+});
+
+test('een vertrokken speler gooit niet, maar de volgorde verspringt niet', () => {
+  const seats = ['a', 'b', 'c'].map((id) => player(id, []));
+  assert.equal(rollerOf(seats, 4)!.id, 'b');
+  seats[1].gone = true;
+  assert.equal(rollerOf(seats, 4)!.id, 'c');
+  assert.equal(rollerOf(seats, 3)!.id, 'a');
+});
+
+test('eindstand laat wie niet uitspeelde weg, maar telt zijn kolommen mee', () => {
+  const left = { ...player('weg', [colA]), final: null, gone: true };
+  const me = player('ik', [[], colA]);
+  const result = ranking([me, left]);
+  assert.deepEqual(result.map((r) => r.id), ['ik']);
+  assert.ok(result[0].total < ranking([me])[0].total);
 });

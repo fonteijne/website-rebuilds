@@ -76,16 +76,20 @@ function announce(before: Game, after: Game, showPoints: boolean): string {
 
 const names = (list: { name: string }[]) => list.map((p) => p.name).join(' en ');
 
-/** De ene regel op de knop voor samen spelen: wie gooit er, of op wie wachten we? */
-function roomStatus(view: RoomView | null, online: boolean) {
-  if (!view) return 'Samen';
-  if (view.outdated) return 'Nieuw spel';
-  if (view.alone && view.me.turns === 0) return `Code ${view.code}`;
-  if (view.allDone) return 'Uitslag';
-  if (!online) return 'Offline';
+/** De tekst op de knop voor samen spelen: wie gooit er, of op wie wachten we? */
+function roomStatus(view: RoomView | null, online: boolean): { label?: string; text: string } {
+  if (!view) return { text: 'Samen' };
+  if (view.outdated) return { text: 'Nieuw spel' };
+  if (view.alone && view.me.turns === 0) return { label: 'Code', text: view.code };
+  if (view.allDone) return { text: 'Uitslag' };
+  if (!online) return { text: 'Offline' };
   if (view.over || view.behind.length)
-    return view.behind.length > 1 || !view.behind[0] ? 'Even wachten' : `Wacht op ${view.behind[0].name}`;
-  return view.roller?.id === view.me.id ? 'Jij gooit' : `${view.roller?.name} gooit`;
+    return view.behind.length === 1
+      ? { label: 'Wacht op', text: view.behind[0].name }
+      : { text: 'Wachten' };
+  return view.roller?.id === view.me.id
+    ? { text: 'Jij gooit' }
+    : { label: 'Gooit nu', text: view.roller?.name ?? '' };
 }
 
 /** Uitnodigingslink: /?spel=ABCD. */
@@ -99,6 +103,7 @@ export function App() {
   const [dialog, setDialog] = useState<
     'settings' | 'new' | 'end' | 'together' | 'ranking' | 'invited' | null
   >(inviteCode ? 'together' : null);
+  const [invite, setInvite] = useState(inviteCode);
   const [newError, setNewError] = useState('');
   const [toast, setToast] = useState({ text: '', key: 0 });
   const [shake, setShake] = useState<{ cell: number; key: number } | null>(null);
@@ -149,9 +154,19 @@ export function App() {
     });
     if (before.last === null && view.last !== null && !view.over) news.push('Dit is de laatste worp!');
     if (news.length) say(news.join(' · '));
-    if (!before.outdated && view.outdated) setDialog('invited');
+    // Wie de uitslag nog bekijkt, gaat daarvandaan zelf naar het nieuwe spel.
+    if (!before.outdated && view.outdated) setDialog((d) => (d === 'ranking' ? d : 'invited'));
     if (!before.allDone && view.allDone) setDialog('ranking');
   }, [view, say]);
+
+  // Vakjes die al klaarstonden voor een volgende worp vervallen als het spel voorbij is.
+  const over = !!view?.over;
+  useEffect(() => {
+    if (over)
+      setGame((g) =>
+        g.pending.length || g.pendingJokers.length ? { ...g, pending: [], pendingJokers: [] } : g,
+      );
+  }, [over, setGame]);
 
   /** Waarom je nu niet kunt spelen, of niets. `turn` = ook controleren of de anderen al zover zijn. */
   const blocked = (turn: boolean): string => {
@@ -387,11 +402,14 @@ export function App() {
             key="room"
             type="button"
             className={`confirm room ${view ? 'active' : ''}`}
-            aria-label={view ? `Samen spelen: ${status}` : 'Samen spelen'}
+            aria-label={view ? `Samen spelen: ${status.label ?? ''} ${status.text}` : 'Samen spelen'}
             onClick={openRoom}
           >
             <PeopleIcon />
-            <span>{status}</span>
+            <span>
+              {status.label && <small>{status.label}</small>}
+              {status.text}
+            </span>
           </button>
         )}
 
@@ -479,18 +497,25 @@ export function App() {
       {dialog === 'together' && (
         <Together
           room={room}
-          initialCode={view ? '' : inviteCode}
+          invite={invite}
+          onInviteDone={() => setInvite('')}
           sheetInUse={sheet.history.length > 0}
           onLeave={() => {
             keepClaims();
             room.leave();
-            setDialog(null);
+            // Bij overstappen blijft het venster open, met de nieuwe code ingevuld.
+            if (!invite || invite === view?.code) setDialog(null);
           }}
           onClose={() => setDialog(null)}
         />
       )}
       {dialog === 'ranking' && view?.allDone && (
-        <Ranking view={view} onNew={() => open('new')} onClose={() => setDialog(null)} />
+        <Ranking
+          view={view}
+          onNew={() => open(view.outdated ? 'invited' : 'new')}
+          onPlayers={() => open('together')}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'invited' && view?.outdated && (
         <Modal title="Nieuw spel gestart" onClose={() => setDialog(null)}>
@@ -504,6 +529,14 @@ export function App() {
             </button>
             <button type="button" onClick={() => setDialog(null)}>
               Later
+            </button>
+            {view.allDone && (
+              <button type="button" onClick={() => open('ranking')}>
+                Uitslag
+              </button>
+            )}
+            <button type="button" onClick={() => open('together')}>
+              Spelers
             </button>
           </div>
         </Modal>

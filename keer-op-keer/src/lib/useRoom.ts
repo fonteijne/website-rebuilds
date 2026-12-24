@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Game } from './game.ts';
-import { isDone, lastTurn, leftovers, summarize, takenByOthers, type Player } from './match.ts';
+import {
+  inGameState,
+  isDone,
+  lastTurn,
+  leftovers,
+  rollerOf,
+  summarize,
+  takenByOthers,
+  type Player,
+} from './match.ts';
 import { useStored } from './storage.ts';
 
 const POLL_MS = 2000;
@@ -83,8 +92,8 @@ export function useRoom(
   const view = useMemo(() => {
     if (!room) return null;
     const mine = summarize(sheet, room.game);
-    const others = room.players.filter((p) => p.id !== id);
-    const inGame = others.filter((p) => p.game === room.game);
+    const others = room.players.filter((p) => p.id !== id && !p.gone);
+    const inGame = room.players.flatMap((p) => (p.id === id ? [] : (inGameState(p, room.game) ?? [])));
     const last = lastTurn([mine, ...inGame]);
     const over = isDone(mine, last);
     const self = room.players.find((p) => p.id === id);
@@ -95,7 +104,9 @@ export function useRoom(
       name: self?.name ?? name,
       joined: self?.joined ?? 0,
     };
-    const all = room.players.map((p) => (p.id === id ? me : p));
+    const seats = room.players
+      .map((p) => (p.id === id ? me : p))
+      .filter((p) => !p.gone || inGameState(p, room.game));
     // Wie nog niet in dit spel zit, moet zijn eerste beurt nog doen.
     const behind = others.filter(
       (p) => p.game < room.game || (p.game === room.game && p.turns < me.turns),
@@ -104,15 +115,17 @@ export function useRoom(
       code: room.code,
       me,
       others,
-      players: all,
+      players: seats.filter((p) => !p.gone),
       inGame: [me, ...inGame],
       colTaken: takenByOthers(me, inGame, 'cols'),
       colorTaken: takenByOthers(me, inGame, 'colors'),
       last,
       over,
       behind: me.turns > 0 ? behind : [],
-      allDone: over && inGame.length === others.length && inGame.every((p) => isDone(p, last) && p.final),
-      roller: all[me.turns % all.length] as Player | undefined,
+      allDone:
+        over &&
+        others.every((p) => p.game > room.game || (p.game === room.game && isDone(p, last) && p.final)),
+      roller: rollerOf(seats, me.turns),
       alone: others.length === 0,
       outdated: room.latest > room.game,
     };
@@ -195,7 +208,11 @@ export function useRoom(
       code: joinCode,
       state: back ? summarize(sheet, back.game) : undefined,
     });
-    if (!reply.ok) return reply.error;
+    if (!reply.ok) {
+      // Mijn blad hoort bij een vorig spel: vanaf nu waarschuwt het venster dat het gewist wordt.
+      if (reply.status === 410) forgetSheet();
+      return reply.error;
+    }
     const { game, players } = reply;
     setOnline(true);
     if (back?.game !== game) clearSheet();
@@ -231,7 +248,7 @@ export function useRoom(
   };
 
   const leave = () => {
-    if (room) void post({ op: 'remove', id, code: room.code, target: id });
+    if (room) void post({ op: 'remove', id, code: room.code, target: id, state });
     forgetRoom();
   };
   const forgetRoom = () =>
