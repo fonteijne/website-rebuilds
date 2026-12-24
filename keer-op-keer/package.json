@@ -1,0 +1,31 @@
+{
+  "name": "keer-op-keer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Interactief scoreblad (PWA) voor het dobbelspel Keer op Keer.",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.ts\"",
+    "icons": "node scripts/icons.cjs"
+  },
+  "dependencies": {
+    "@fontsource/acme": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
