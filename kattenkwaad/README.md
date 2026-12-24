@@ -36,6 +36,7 @@ npm run icons     # PNG-iconen opnieuw maken uit public/icon.svg (vereist Playwr
 - Een level volgt volledig uit moeilijkheid en nummer. `/#/lastig/12` is dus op elk toestel hetzelfde bord en je kunt de link delen.
 - Elk level heeft precies één oplossing en is zonder gokken op te lossen. De solver kent vier niveaus: enige plek, gebied vast in een lijn, twee gebieden in twee lijnen, en drie of meer. De zwaarste benodigde denkstap bepaalt mede de moeilijkheid.
 - **Wijzig je de generator of solver, dan veranderen alle levels.** De test "levels blijven gelijk" slaat dan alarm. Lopende spellen bewaren hun eigen bord en blijven werken.
+- Alleen je eigen lopende level wordt bewaard. Een gedeeld of ouder level kun je spelen zonder dat je voortgang verandert.
 
 ## Opslag
 

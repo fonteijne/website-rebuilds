@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { REGION_NAMES } from '../content.ts';
 import { colOf, rowOf, type Grid } from '../game/board.ts';
 import { CAT, CROSS, EMPTY, type CellState } from '../game/types.ts';
@@ -27,7 +27,7 @@ const Cell = memo(function Cell({ cell, n, region, state, auto, mood, mark, acti
       data-mark={mark}
       data-angry={state === CAT && mood === 'angry' ? '' : undefined}
       tabIndex={active ? 0 : -1}
-      aria-label={`Rij ${rowOf(cell, n) + 1}, kolom ${colOf(cell, n) + 1}, ${REGION_NAMES[region]} gebied: ${content}${mark === 'target' ? ', gemarkeerd door hint' : ''}`}
+      aria-label={`Rij ${rowOf(cell, n) + 1}, kolom ${colOf(cell, n) + 1}, ${REGION_NAMES[region]} gebied: ${content}${mark === 'target' ? ', gemarkeerd door hint' : mark === 'because' ? ', reden van de hint' : ''}`}
       className="cell"
     >
       {state === CAT ? (
@@ -93,6 +93,15 @@ export function Board({ grid, cells, auto, angry, because, targets, solved, onTa
   const [active, setActive] = useState(0);
   const { thin, thick } = useMemo(() => borders(grid), [grid]);
 
+  // Zonder dit ziet Chrome een snelle veeg als scrollbeweging en slikt het de eerstvolgende tik op een knop in.
+  // React koppelt touchmove passief, dus hier zelf koppelen.
+  useEffect(() => {
+    const element = board.current!;
+    const stop = (event: TouchEvent) => event.preventDefault();
+    element.addEventListener('touchmove', stop, { passive: false });
+    return () => element.removeEventListener('touchmove', stop);
+  }, []);
+
   const cellAt = (x: number, y: number): number => {
     const box = board.current!.getBoundingClientRect();
     const col = Math.floor(((x - box.left) / box.width) * n);
@@ -101,9 +110,14 @@ export function Board({ grid, cells, auto, angry, because, targets, solved, onTa
   };
 
   const onPointerDown = (event: PointerEvent) => {
-    if (solved || drag.current || event.button !== 0) return;
+    if (solved || event.button !== 0) return;
     const start = cellAt(event.clientX, event.clientY);
     if (start < 0) return;
+    if (drag.current) {
+      if (drag.current.moved) return;
+      // Tikken met twee duimen: rond de eerste tik af voordat de tweede begint.
+      onTap(drag.current.start);
+    }
     board.current!.setPointerCapture(event.pointerId);
     const state = cells[start];
     drag.current = {
@@ -188,6 +202,10 @@ export function Board({ grid, cells, auto, angry, because, targets, solved, onTa
         onPointerCancel={() => (drag.current = null)}
         onContextMenu={(event) => event.preventDefault()}
         onKeyDown={onKeyDown}
+        onFocus={(event) => {
+          const { cell } = (event.target as HTMLElement).dataset;
+          if (cell !== undefined) setActive(Number(cell));
+        }}
         // Toetsenbord en schermlezers geven een klik zonder aanwijzer (detail 0).
         onClick={(event) => {
           const cell = (event.target as Element).closest<HTMLElement>('[data-cell]')?.dataset.cell;

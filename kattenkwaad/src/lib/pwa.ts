@@ -36,12 +36,11 @@ export function startPwa() {
   window.addEventListener('appinstalled', () => set({ installed: true }));
 
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  let reloading = false;
-  const hadController = !!navigator.serviceWorker.controller;
+  // De eerste worker die de pagina overneemt is de installatie, elke volgende een update.
+  let controlled = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    reloading = true;
-    window.location.reload();
+    if (controlled) window.location.reload();
+    controlled = true;
   });
 
   window.addEventListener('load', async () => {

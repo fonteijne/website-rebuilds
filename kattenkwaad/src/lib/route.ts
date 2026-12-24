@@ -22,3 +22,15 @@ export function useRoute(): Route {
 
 /** Vervangt de huidige stap, zodat 'terug' niet door alle gespeelde levels loopt. */
 export const replaceRoute = (href: string) => window.location.replace(href);
+
+let cameFromHome = false;
+export const leaveHome = () => {
+  cameFromHome = true;
+};
+
+/** Eén stap terug als het beginscherm erachter zit, anders vervangen (gedeelde link). */
+export function goHome() {
+  if (cameFromHome) window.history.back();
+  else replaceRoute('#/');
+  cameFromHome = false;
+}

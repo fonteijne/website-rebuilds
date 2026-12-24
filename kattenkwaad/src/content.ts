@@ -30,15 +30,13 @@ export const WIN_TITLES = ['Iedereen zit!', 'Spinnend goed!', 'Kat in het bakkie
 export const unitName = ({ kind, index }: Unit) =>
   kind === 'row' ? `rij ${index + 1}` : kind === 'col' ? `kolom ${index + 1}` : `het ${REGION_NAMES[index]} gebied`;
 
-const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
-
 function joined(units: Unit[]): string {
   const numbers = units.map(({ index }) => index + 1);
   const list = (items: (string | number)[]) =>
     items.length === 1 ? `${items[0]}` : `${items.slice(0, -1).join(', ')} en ${items.at(-1)}`;
   if (units.length === 1) return unitName(units[0]);
-  if (units[0].kind === 'row') return `rijen ${list(numbers)}`;
-  if (units[0].kind === 'col') return `kolommen ${list(numbers)}`;
+  if (units[0].kind === 'row') return `de rijen ${list(numbers)}`;
+  if (units[0].kind === 'col') return `de kolommen ${list(numbers)}`;
   return `de gebieden ${list(units.map(({ index }) => REGION_NAMES[index].replace(/^(gele|groene|blauwe|paarse|witte|bruine)$/, (name) => BASE[name])))}`;
 }
 
@@ -58,7 +56,7 @@ function stepText({ type, from, into, remove }: Step): string {
     case 'crowd':
       return `Een kat op ${remove.length === 1 ? 'het gemarkeerde vakje' : 'een gemarkeerd vakje'} laat in ${unitName(from[0])} geen plek meer over. ${here} dus af.`;
     case 'group':
-      return `${capital(joined(from))} passen samen alleen in ${joined(into)}. Daar is dus geen plek voor andere katten. ${here} af.`;
+      return `De katten van ${joined(from)} zitten zeker in ${joined(into)}. Daar is dus geen plek voor andere katten. ${here} af.`;
   }
 }
 
@@ -67,4 +65,11 @@ export function hintText(hint: Hint): string {
   if (hint.type === 'wrongCat') return many ? 'Deze katten zitten niet op hun plek.' : 'Deze kat zit niet op haar plek.';
   if (hint.type === 'wrongCross') return many ? 'Op deze kruisjes horen juist katten.' : 'Op dit kruisje hoort juist een kat.';
   return stepText(hint.step);
+}
+
+/** Voor schermlezers: om welke vakjes gaat de hint? */
+export function hintCells(hint: Hint, n: number): string {
+  const { place, remove } = hint.type === 'step' ? hint.step : { place: undefined, remove: hint.cells };
+  const cells = place === undefined ? remove : [place];
+  return `Gemarkeerd: ${cells.map((cell) => `rij ${Math.floor(cell / n) + 1} kolom ${(cell % n) + 1}`).join(', ')}.`;
 }

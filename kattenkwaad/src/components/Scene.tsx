@@ -22,8 +22,14 @@ export function Scene() {
       // gsap-skills: gsap-react (scope, matchMedia) en gsap-performance (alleen transforms).
       gsap.matchMedia().add(MOTION_OK, () => {
         gsap.from('.pop', { yPercent: 60, scale: 0.8, opacity: 0, transformOrigin: '50% 100%', duration: 0.6, ease: 'back.out(1.8)', stagger: 0.09 });
-        gsap.to('.tail', { rotation: 9, svgOrigin: '300 92', duration: 1.5, ease: 'sine.inOut', repeat: -1, yoyo: true });
-        gsap.to('.paw', { x: 6, duration: 0.35, ease: 'power2.out', repeat: -1, repeatDelay: 2.6, yoyo: true });
+        // Af en toe een beweging in plaats van continu: dat spaart de batterij.
+        const idle = gsap
+          .timeline({ repeat: -1, repeatDelay: 3, delay: 1.5 })
+          .to('.tail', { rotation: 9, svgOrigin: '300 92', duration: 0.5, ease: 'sine.inOut', repeat: 3, yoyo: true })
+          .to('.paw', { x: 6, duration: 0.3, ease: 'power2.out', repeat: 1, yoyo: true }, 1.4);
+        const watcher = new IntersectionObserver(([entry]) => idle.paused(!entry.isIntersecting));
+        watcher.observe(scope.current!);
+        return () => watcher.disconnect();
       });
     },
     { scope },

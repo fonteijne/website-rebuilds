@@ -17,7 +17,7 @@ export interface Store {
   settings: Settings;
   /** Het eerstvolgende level per moeilijkheid. */
   levels: Record<TierId, number>;
-  /** Het lopende spel per moeilijkheid. */
+  /** Het lopende spel per moeilijkheid; altijd dat van het level in `levels`. */
   games: Partial<Record<TierId, SavedGame>>;
   seenRules: boolean;
 }
@@ -48,7 +48,9 @@ function read(): Store {
       if (Number.isSafeInteger(level) && level! > 0) levels[tier] = level!;
     }
     const games = Object.fromEntries(
-      Object.entries(saved.games ?? {}).filter(([tier, game]) => tier in levels && validGame(game)),
+      Object.entries(saved.games ?? {}).filter(
+        ([tier, game]) => validGame(game) && game.puzzle.level === levels[tier as TierId],
+      ),
     );
     return {
       settings: { ...defaults.settings, ...saved.settings },

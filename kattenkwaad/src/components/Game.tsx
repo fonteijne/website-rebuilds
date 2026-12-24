@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { hintText, TIERS, WIN_TITLES } from '../content.ts';
+import { hintCells, hintText, TIERS, WIN_TITLES } from '../content.ts';
 import { blockedByCats, catCells, conflicts, isSolved } from '../game/board.ts';
 import { getHint, type Hint } from '../game/hint.ts';
 import { loadPuzzle } from '../game/puzzles.ts';
 import { CAT, CROSS, EMPTY, type CellState, type Puzzle } from '../game/types.ts';
 import { gsap, MOTION_OK, useGSAP } from '../lib/gsap.ts';
-import { hrefFor, replaceRoute } from '../lib/route.ts';
+import { goHome, hrefFor, replaceRoute } from '../lib/route.ts';
 import { getStore, update, useStore } from '../lib/store.ts';
 import { Board } from './Board.tsx';
 import type { DialogName } from './dialogs.tsx';
@@ -47,6 +47,10 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
   const [seconds, setSeconds] = useState(saved?.seconds ?? 0);
   const scope = useRef<HTMLDivElement>(null);
   const nextLink = useRef<HTMLAnchorElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const hintButton = useRef<HTMLButtonElement>(null);
+  const hintCard = useRef<HTMLDivElement>(null);
+  const tierName = TIERS.find(({ id }) => id === tier)!.name;
 
   const solved = useMemo(() => isSolved(cells, puzzle), [cells, puzzle]);
   const angry = useMemo(() => conflicts(cells, puzzle), [cells, puzzle]);
@@ -70,17 +74,36 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
     return () => clearInterval(timer);
   }, [solved]);
 
+  // Een nieuw scherm: zet de focus (en dus de schermlezer) bovenaan.
   useEffect(() => {
-    update(({ games }) => ({ games: { ...games, [tier]: { puzzle, cells, seconds } } }));
-  }, [tier, puzzle, cells, seconds]);
+    const before = document.title;
+    document.title = `${tierName} ${level} · Kattenkwaad`;
+    heading.current?.focus({ preventScroll: true });
+    return () => {
+      document.title = before;
+    };
+  }, [tierName, level]);
+
+  useEffect(() => {
+    if (hint) hintCard.current?.scrollIntoView({ block: 'nearest' });
+  }, [hint]);
+
+  // Alleen je eigen lopende level wordt bewaard. Een gedeelde link, een oud level of een
+  // vergeten tabblad mag je voortgang nooit overschrijven.
+  useEffect(() => {
+    update(({ games, levels }) =>
+      levels[tier] === level ? { games: { ...games, [tier]: { puzzle, cells, seconds } } } : {},
+    );
+  }, [tier, level, puzzle, cells, seconds]);
 
   useEffect(() => {
     void loadPuzzle(tier, level + 1);
     if (!solved) return;
-    update(({ levels, games }) => ({
-      games: { ...games, [tier]: undefined },
-      levels: levels[tier] === level ? { ...levels, [tier]: level + 1 } : levels,
-    }));
+    update(({ levels, games }) =>
+      levels[tier] === level
+        ? { games: { ...games, [tier]: undefined }, levels: { ...levels, [tier]: level + 1 } }
+        : {},
+    );
     nextLink.current?.focus({ preventScroll: true });
   }, [solved, tier, level]);
 
@@ -104,22 +127,22 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
 
   const applyHint = () => {
     if (!hint) return;
+    hintButton.current?.focus({ preventScroll: true });
     if (hint.type !== 'step') play({ type: 'set', cells: hint.cells, state: EMPTY });
     else if (hint.step.place !== undefined) play({ type: 'set', cells: [hint.step.place], state: CAT });
     else play({ type: 'set', cells: hint.step.remove, state: CROSS });
   };
 
-  const tierName = TIERS.find(({ id }) => id === tier)!.name;
   const placed = catCells(cells).length;
 
   return (
     <div ref={scope} className="game">
       <header className="game-head flex items-center gap-1">
-        <a href="#/" className="icon-btn" aria-label="Terug naar het begin" onClick={(event) => { event.preventDefault(); replaceRoute('#/'); }}>
+        <a href="#/" className="icon-btn" aria-label="Terug naar het begin" onClick={(event) => { event.preventDefault(); goHome(); }}>
           <Icon name="back" />
         </a>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-xl leading-tight font-bold">{tierName} {level}</h1>
+          <h1 ref={heading} tabIndex={-1} className="font-display text-xl leading-tight font-bold">{tierName} {level}</h1>
           <p className="text-sm leading-tight tabular-nums">
             {placed} van {n} katten{clock && <> · {formatTime(seconds)}</>}
           </p>
@@ -147,10 +170,11 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
         <div className="game-panel">
           {solved ? (
             <section className="win card text-center">
-              <h2 className="font-display text-3xl font-extrabold">{WIN_TITLES[level % WIN_TITLES.length]}</h2>
-              <p className="mt-1 mb-4">Opgelost in {formatTime(seconds)}.</p>
+              <h2 id="win-title" className="font-display text-[clamp(1.4rem,7vw,1.9rem)] leading-tight font-extrabold wrap-anywhere">{WIN_TITLES[level % WIN_TITLES.length]}</h2>
+              <p id="win-time" className="mt-1 mb-4">Opgelost in {formatTime(seconds)}.</p>
               <a
                 ref={nextLink}
+                aria-describedby="win-title win-time"
                 href={hrefFor(tier, level + 1)}
                 className="btn btn-main w-full"
                 onClick={(event) => { event.preventDefault(); replaceRoute(hrefFor(tier, level + 1)); }}
@@ -160,15 +184,16 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
             </section>
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="tools grid grid-cols-3 gap-2">
                 <button type="button" className="btn btn-quiet" disabled={!past.length} onClick={() => play({ type: 'undo' })}><Icon name="undo" />Terug</button>
                 <button type="button" className="btn btn-quiet" disabled={cells.every((state) => state === EMPTY)} onClick={() => play({ type: 'reset' })}><Icon name="reset" />Wissen</button>
-                <button type="button" className="btn btn-quiet" aria-pressed={!!hint} onClick={() => setHint(hint ? null : getHint(puzzle, cells, autoCross))}><Icon name="hint" />Hint</button>
+                <button ref={hintButton} type="button" className="btn btn-quiet" aria-pressed={!!hint} onClick={() => setHint(hint ? null : getHint(puzzle, cells, autoCross))}><Icon name="hint" />Hint</button>
               </div>
               <div aria-live="polite" className="mt-3">
                 {hint && (
-                  <div className="card">
+                  <div ref={hintCard} className="card">
                     <p>{hintText(hint)}</p>
+                    <p className="sr-only">{hintCells(hint, n)}</p>
                     <button type="button" className="btn btn-main mt-3 w-full" onClick={applyHint}>
                       {hint.type === 'step' ? 'Zet voor mij' : 'Haal weg'}
                     </button>

@@ -43,8 +43,6 @@ const COATS: Coat[] = [
   { fur: '#a9714a', ear: '#e9b99b', eye: '#f3d06a', marks: stripes('#74452a') },
 ];
 
-export const COAT_COUNT = COATS.length;
-
 /** Alleen de kop, in een vak van 100 x 100. */
 export const Cat = memo(function Cat({ coat, mood = 'smug', className }: { coat: number; mood?: Mood; className?: string }) {
   const { fur, ear, eye, marks, line = INK } = COATS[coat % COATS.length];

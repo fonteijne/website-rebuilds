@@ -3,7 +3,7 @@ import { TIERS } from '../content.ts';
 import { EMPTY } from '../game/types.ts';
 import { loadPuzzle } from '../game/puzzles.ts';
 import { askInstall, usePwa } from '../lib/pwa.ts';
-import { hrefFor } from '../lib/route.ts';
+import { hrefFor, leaveHome } from '../lib/route.ts';
 import { useStore } from '../lib/store.ts';
 import { Cat, type Mood } from './Cat.tsx';
 import type { DialogName } from './dialogs.tsx';
@@ -42,10 +42,10 @@ export function Home({ onDialog }: { onDialog: (name: DialogName) => void }) {
             {TIERS.map(({ id, name, size, blurb }, i) => {
               const game = games[id];
               const busy = game?.cells.some((state) => state !== EMPTY);
-              const level = game?.puzzle.level ?? levels[id];
+              const level = levels[id];
               return (
                 <li key={id}>
-                  <a href={hrefFor(id, level)} className="tier" data-tier={id}>
+                  <a href={hrefFor(id, level)} className="tier" data-tier={id} onClick={leaveHome}>
                     <Cat {...FACES[i]} className="size-12 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-display text-xl leading-tight font-bold">{name}</span>

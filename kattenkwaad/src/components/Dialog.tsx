@@ -1,17 +1,22 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 /** Native <dialog>: focus-trap, Esc en inerte achtergrond regelt de browser. */
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Layout-effect: sluiten moet vóór het verwijderen uit de DOM, anders geeft de browser de focus niet terug.
+  useLayoutEffect(() => {
     const dialog = ref.current!;
-    if (!dialog.open) dialog.showModal();
+    dialog.showModal();
+    // Begin bovenaan, niet bij de knop onderaan.
+    dialog.focus();
+    dialog.scrollTop = 0;
     return () => dialog.close();
   }, []);
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-labelledby={id}
       className="sheet"
       onCancel={(event) => {

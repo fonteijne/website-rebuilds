@@ -18,7 +18,8 @@ function serviceWorker(): Plugin {
     configResolved(config) {
       outDir = join(config.root, config.build.outDir);
     },
-    closeBundle() {
+    // writeBundle draait alleen na een geslaagde build, zodat echte fouten zichtbaar blijven.
+    writeBundle() {
       const files = readdirSync(outDir, { recursive: true, withFileTypes: true })
         .filter((entry) => entry.isFile() && entry.name !== 'sw.js')
         .map((entry) => join(entry.parentPath, entry.name))

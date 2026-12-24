@@ -163,8 +163,6 @@ export function nextStep(grid: Grid, open: ReadonlySet<number>, cats: readonly n
 
 export interface Analysis {
   solved: boolean;
-  /** Zwaarste techniek die nodig was. */
-  maxTech: number;
   /** Aantal stappen per techniek. */
   counts: [number, number, number, number];
 }
@@ -174,17 +172,15 @@ export function analyse(grid: Grid, techLimit = 4): Analysis {
   const open = new Set(grid.regions.map((_, cell) => cell));
   const cats: number[] = [];
   const counts: Analysis['counts'] = [0, 0, 0, 0];
-  let maxTech = 0;
   while (cats.length < grid.n) {
     const step = nextStep(grid, open, cats);
-    if (!step || step.tech > techLimit) return { solved: false, maxTech, counts };
+    if (!step || step.tech > techLimit) return { solved: false, counts };
     counts[step.tech - 1]++;
-    maxTech = Math.max(maxTech, step.tech);
     if (step.place !== undefined) {
       cats.push(step.place);
       open.delete(step.place);
     }
     step.remove.forEach((cell) => open.delete(cell));
   }
-  return { solved: true, maxTech, counts };
+  return { solved: true, counts };
 }
