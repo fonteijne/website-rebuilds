@@ -1,8 +1,23 @@
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { REGION_NAMES } from '../content.ts';
 import { colOf, rowOf, type Grid } from '../game/board.ts';
 import { CAT, CROSS, EMPTY, type CellState } from '../game/types.ts';
 import { Cat, type Mood } from './Cat.tsx';
+
+/** Automatisch kruisje: verschijnt als een golf vanuit de kat die net is neergezet. */
+function AutoCross({ cell, n, origin }: { cell: number; n: number; origin: RefObject<number | null> }) {
+  // Eenmalig bepaald bij het verschijnen, zodat een latere kat de animatie niet opnieuw start.
+  const [delay] = useState(() =>
+    origin.current === null
+      ? 0
+      : Math.max(Math.abs(rowOf(cell, n) - rowOf(origin.current, n)), Math.abs(colOf(cell, n) - colOf(origin.current, n))) * 38,
+  );
+  return (
+    <svg viewBox="0 0 20 20" className="cross cross-auto" style={{ animationDelay: `${delay}ms` }} aria-hidden="true">
+      <path d="M5 5l10 10M15 5L5 15" />
+    </svg>
+  );
+}
 
 interface CellProps {
   cell: number;
@@ -13,9 +28,10 @@ interface CellProps {
   mood: Mood;
   mark?: 'because' | 'target';
   active: boolean;
+  origin: RefObject<number | null>;
 }
 
-const Cell = memo(function Cell({ cell, n, region, state, auto, mood, mark, active }: CellProps) {
+const Cell = memo(function Cell({ cell, n, region, state, auto, mood, mark, active, origin }: CellProps) {
   const content =
     state === CAT ? (mood === 'angry' ? 'kat, in conflict' : 'kat') : state === CROSS || auto ? 'kruisje' : 'leeg';
   return (
@@ -32,10 +48,12 @@ const Cell = memo(function Cell({ cell, n, region, state, auto, mood, mark, acti
     >
       {state === CAT ? (
         <span className="cat"><Cat coat={region} mood={mood} /></span>
-      ) : state === CROSS || auto ? (
-        <svg viewBox="0 0 20 20" className={state === CROSS ? 'cross' : 'cross cross-auto'} aria-hidden="true">
+      ) : state === CROSS ? (
+        <svg viewBox="0 0 20 20" className="cross" aria-hidden="true">
           <path d="M5 5l10 10M15 5L5 15" />
         </svg>
+      ) : auto ? (
+        <AutoCross cell={cell} n={n} origin={origin} />
       ) : null}
     </button>
   );
@@ -70,6 +88,8 @@ export interface BoardProps {
   because: ReadonlySet<number>;
   targets: ReadonlySet<number>;
   solved: boolean;
+  /** Het vakje waar net een kat is neergezet. */
+  origin: RefObject<number | null>;
   onTap: (cell: number) => void;
   onSet: (cell: number, state: CellState) => void;
   /** Sleep: `first` markeert het begin, zodat één sleep één stap terug is. */
@@ -86,7 +106,7 @@ interface Drag {
   first: boolean;
 }
 
-export function Board({ grid, cells, auto, angry, because, targets, solved, onTap, onSet, onPaint }: BoardProps) {
+export function Board({ grid, cells, auto, angry, because, targets, solved, origin, onTap, onSet, onPaint }: BoardProps) {
   const { n, regions } = grid;
   const board = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -227,6 +247,7 @@ export function Board({ grid, cells, auto, angry, because, targets, solved, onTa
                   mood={solved ? 'happy' : angry.has(cell) ? 'angry' : 'smug'}
                   mark={targets.has(cell) ? 'target' : because.has(cell) ? 'because' : undefined}
                   active={cell === active}
+                  origin={origin}
                 />
               );
             })}

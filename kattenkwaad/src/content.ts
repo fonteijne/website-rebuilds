@@ -1,4 +1,5 @@
 import type { Hint } from './game/hint.ts';
+import type { TreatReason } from './game/rewards.ts';
 import type { Step } from './game/solver.ts';
 import type { TierId, Unit } from './game/types.ts';
 
@@ -26,6 +27,13 @@ export const CONTROLS = [
 ];
 
 export const WIN_TITLES = ['Iedereen zit!', 'Spinnend goed!', 'Kat in het bakkie!', 'Miauwgistraal!', 'Orde in de roedel!'];
+
+export const TREAT_NAMES: Record<TreatReason, string> = {
+  level: 'opgelost',
+  noHint: 'zonder hint',
+  week: 'derde speeldag',
+  surprise: 'gevonden onder de bank',
+};
 
 export const unitName = ({ kind, index }: Unit) =>
   kind === 'row' ? `rij ${index + 1}` : kind === 'col' ? `kolom ${index + 1}` : `het ${REGION_NAMES[index]} gebied`;

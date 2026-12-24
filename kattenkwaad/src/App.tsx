@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Album } from './components/Album.tsx';
 import { Dialogs, type DialogName } from './components/dialogs.tsx';
 import { Game } from './components/Game.tsx';
 import { Home } from './components/Home.tsx';
@@ -7,6 +8,7 @@ import { loadPuzzle } from './game/puzzles.ts';
 import type { Puzzle, TierId } from './game/types.ts';
 import { applyUpdate, usePwa } from './lib/pwa.ts';
 import { useRoute } from './lib/route.ts';
+import { unlockSound } from './lib/sound.ts';
 import { getStore, update, useStore } from './lib/store.ts';
 
 function Loader({ tier, level, onDialog }: { tier: TierId; level: number; onDialog: (name: DialogName) => void }) {
@@ -42,15 +44,17 @@ export function App() {
   const [dialog, setDialog] = useState<DialogName | null>(null);
 
   useEffect(() => {
-    if (!route || getStore().seenRules) return;
+    if (!route || route === 'album' || getStore().seenRules) return;
     setDialog('rules');
     update(() => ({ seenRules: true }));
   }, [route]);
 
   return (
-    <div className="app" data-patterns={patterns || undefined}>
+    <div className="app" data-patterns={patterns || undefined} onPointerDownCapture={unlockSound} onKeyDownCapture={unlockSound}>
       <div className="top-edge" aria-hidden="true" />
-      {route ? (
+      {route === 'album' ? (
+        <Album />
+      ) : route ? (
         <Loader key={`${route.tier}:${route.level}`} {...route} onDialog={setDialog} />
       ) : (
         <Home onDialog={setDialog} />

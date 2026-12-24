@@ -120,7 +120,7 @@ a, button, summary, label { touch-action: manipulation; }
 .game-head { grid-area: head; }
 h1[tabindex], .sheet { outline: none; }
 .tools .btn { flex-wrap: wrap; gap: 0 0.4rem; padding-inline: 4px; }
-.game-board { grid-area: board; width: min(100%, max(240px, 100dvh - 290px)); margin: 0 auto; }
+.game-board { position: relative; grid-area: board; width: min(100%, max(240px, 100dvh - 290px)); margin: 0 auto; }
 .game-panel { grid-area: panel; }
 @media (orientation: landscape) and (max-height: 560px) {
   .game {
@@ -169,6 +169,30 @@ h1[tabindex], .sheet { outline: none; }
 .cell[data-mark]::after { content: ''; position: absolute; inset: 7%; border-radius: 22%; border: 3px dashed var(--color-ink); pointer-events: none; }
 .cell[data-mark='target']::after { border-style: solid; background: rgb(255 250 240 / 0.6); }
 
+/* Beloningen */
+.effects { position: absolute; inset: 4px; z-index: 2; pointer-events: none; }
+.stage { position: relative; border: 2.5px solid var(--color-ink); border-radius: 18px; background: var(--region-3); padding: 1.25rem; }
+.stage[data-rare] { background: var(--region-1); }
+.bit { position: absolute; left: 0; top: 0; width: 18px; height: 18px; stroke: var(--color-ink); stroke-width: 1.8; stroke-linejoin: round; overflow: visible; pointer-events: none; }
+.pips { display: flex; gap: 4px; margin-top: 4px; }
+.pips span { width: 9px; height: 9px; border: 2px solid var(--color-ink); border-radius: 50%; }
+.pips span[data-on] { background: var(--color-accent); }
+.bowl { display: flex; justify-content: center; gap: 6px; }
+.slot { display: grid; width: 34px; height: 34px; place-items: center; border: 2.5px solid var(--color-ink); border-radius: 50%; background: var(--color-paper-deep); }
+.kibble { width: 24px; fill: var(--color-accent); stroke: var(--color-ink); stroke-width: 2; stroke-linejoin: round; overflow: visible; }
+.chip { border: 2px solid var(--color-ink); border-radius: 99px; padding: 0.1rem 0.6rem; font-size: 0.875rem; font-weight: 700; background: var(--region-2); }
+.chip[data-reason='surprise'], .chip[data-reason='week'] { background: var(--region-1); }
+.reward { display: block; margin-top: 0.75rem; }
+.reward .bowl { justify-content: flex-start; margin: 0.6rem 0 0.4rem; }
+.week { display: flex; gap: 5px; margin: 0.6rem 0 0.4rem; }
+.week span { display: grid; flex: 1; max-width: 40px; height: 28px; place-items: center; border: 2px solid transparent; border-radius: 9px; background: var(--color-paper-deep); font-size: 0.8rem; font-weight: 700; }
+.week span[data-today] { border-color: var(--color-ink); }
+.week span[data-played] { background: var(--region-2); }
+.polaroid { display: block; width: 100%; height: 100%; border: 2.5px solid var(--color-ink); border-radius: 16px; background: var(--color-paper-light); padding: 0.5rem 0.4rem 0.6rem; text-align: center; cursor: pointer; }
+.polaroid[data-rare] { background: var(--region-1); }
+.polaroid-empty { border-style: dashed; background: none; cursor: default; }
+.shadow-cat { filter: brightness(0); opacity: 0.16; }
+
 /* Dialoog als blad van onderen op mobiel, gecentreerd op grotere schermen. */
 .sheet {
   width: min(100%, 30rem);
@@ -204,12 +228,20 @@ h1[tabindex], .sheet { outline: none; }
   /* pop blijft in de lijst staan, anders speelt die opnieuw af zodra het conflict weg is */
   .cell[data-angry] .cat { animation: pop 0.28s cubic-bezier(0.3, 1.7, 0.5, 1), shake 0.35s; }
   .sheet[open] { animation: rise 0.25s ease-out; }
+  .cross:not(.cross-auto) { animation: cross-in 0.16s ease-out; }
+  .cross-auto { animation: cross-auto-in 0.24s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+  .pips span[data-on] { animation: pip 0.35s cubic-bezier(0.3, 1.9, 0.5, 1); }
+  .box-btn { animation: wiggle 1.8s 1.4s 4; }
   .loading { animation: appear 0.3s 0.25s both; }
   .cat-eyes { transform-origin: 50px 54px; animation: blink 5.5s infinite; }
   .cell:nth-child(2n) .cat-eyes { animation-delay: -2.3s; }
   .cell:nth-child(3n) .cat-eyes { animation-delay: -3.9s; }
 }
 @keyframes pop { from { transform: scale(0.3); } }
+@keyframes cross-in { from { transform: scale(0.4); } }
+@keyframes cross-auto-in { from { transform: scale(0); opacity: 0; } }
+@keyframes pip { from { transform: scale(2); } }
+@keyframes wiggle { 0%, 60%, 100% { transform: none; } 68%, 84% { transform: rotate(-1.6deg); } 76%, 92% { transform: rotate(1.6deg); } }
 @keyframes shake { 20%, 60% { transform: translateX(-7%); } 40%, 80% { transform: translateX(7%); } }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes appear { from { opacity: 0; } }

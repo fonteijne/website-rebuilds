@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { hintCells, hintText, TIERS, WIN_TITLES } from '../content.ts';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { CATS } from '../cats.ts';
+import { hintCells, hintText, TIERS } from '../content.ts';
 import { blockedByCats, catCells, conflicts, isSolved } from '../game/board.ts';
 import { getHint, type Hint } from '../game/hint.ts';
+import { award, type Outcome } from '../game/rewards.ts';
 import { loadPuzzle } from '../game/puzzles.ts';
 import { CAT, CROSS, EMPTY, type CellState, type Puzzle } from '../game/types.ts';
+import { burst } from '../lib/burst.ts';
 import { gsap, MOTION_OK, useGSAP } from '../lib/gsap.ts';
-import { goHome, hrefFor, replaceRoute } from '../lib/route.ts';
+import { goHome } from '../lib/route.ts';
+import { sounds } from '../lib/sound.ts';
 import { getStore, update, useStore } from '../lib/store.ts';
 import { Board } from './Board.tsx';
 import type { DialogName } from './dialogs.tsx';
 import { Icon } from './icons.tsx';
+import { WinCard } from './WinCard.tsx';
 
 interface Play {
   cells: number[];
@@ -46,7 +51,11 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
   const [hint, setHint] = useState<Hint | null>(null);
   const [seconds, setSeconds] = useState(saved?.seconds ?? 0);
   const scope = useRef<HTMLDivElement>(null);
-  const nextLink = useRef<HTMLAnchorElement>(null);
+  const [hints, setHints] = useState(saved?.hints ?? 0);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const effects = useRef<HTMLDivElement>(null);
+  const origin = useRef<number | null>(null);
+  const shown = useRef(cells);
   const heading = useRef<HTMLHeadingElement>(null);
   const hintButton = useRef<HTMLButtonElement>(null);
   const hintCard = useRef<HTMLDivElement>(null);
@@ -92,44 +101,93 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
   // vergeten tabblad mag je voortgang nooit overschrijven.
   useEffect(() => {
     update(({ games, levels }) =>
-      levels[tier] === level ? { games: { ...games, [tier]: { puzzle, cells, seconds } } } : {},
+      levels[tier] === level ? { games: { ...games, [tier]: { puzzle, cells, seconds, hints } } } : {},
     );
-  }, [tier, level, puzzle, cells, seconds]);
+  }, [tier, level, puzzle, cells, seconds, hints]);
 
   useEffect(() => {
     void loadPuzzle(tier, level + 1);
+  }, [tier, level]);
+
+  // Vóór het tekenen, zodat de winstkaart meteen met beloning verschijnt.
+  useLayoutEffect(() => {
     if (!solved) return;
-    update(({ levels, games }) =>
-      levels[tier] === level
-        ? { games: { ...games, [tier]: undefined }, levels: { ...levels, [tier]: level + 1 } }
-        : {},
-    );
-    nextLink.current?.focus({ preventScroll: true });
-  }, [solved, tier, level]);
+    const store = getStore();
+    // Alleen je eigen lopende level telt, en maar één keer: daarna is `levels` al opgeschoven.
+    if (store.levels[tier] !== level) return;
+    const result = award(store.rewards, { tier, seconds, hints, today: new Date() }, CATS);
+    update(({ levels, games }) => ({
+      games: { ...games, [tier]: undefined },
+      levels: { ...levels, [tier]: level + 1 },
+      rewards: result.rewards,
+    }));
+    setOutcome(result.outcome);
+  }, [solved, tier, level, seconds, hints]);
+
+  /** Uitbarsting vanuit een vakje. */
+  const pop = useCallback(
+    (cell: number, count: number, reach: number) => {
+      const layer = effects.current;
+      if (!layer) return;
+      const size = layer.offsetWidth / n;
+      burst(layer, (cell % n) * size + size / 2, Math.floor(cell / n) * size + size / 2, count, size * reach);
+    },
+    [n],
+  );
+
+  // Elke zet krijgt direct antwoord. Een kat zonder conflict klinkt altijd hetzelfde, ook als ze
+  // verkeerd staat: het effect mag de oplossing niet verklappen.
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = cells;
+    if (before === cells) return;
+    const changed = cells.flatMap((state, cell) => (state === before[cell] ? [] : [cell]));
+    const cat = changed.find((cell) => cells[cell] === CAT);
+    if (solved) {
+      sounds.win();
+      catCells(cells).forEach((cell, i) => gsap.delayedCall(i * 0.07, pop, [cell, 5, 1.5]));
+    } else if (cat === undefined) {
+      if (changed.some((cell) => cells[cell] === CROSS)) sounds.cross();
+      else sounds.erase();
+    } else if (angry.has(cat)) {
+      sounds.oops();
+    } else {
+      sounds.cat(catCells(cells).length - 1);
+      pop(cat, 6, 1.1);
+    }
+  }, [cells, solved, angry, pop]);
 
   useGSAP(
     () => {
       if (!solved) return;
       gsap.matchMedia().add(MOTION_OK, () => {
-        gsap
-          .timeline()
-          .to('.cat', { y: '-38%', rotation: -8, duration: 0.2, ease: 'power2.out', stagger: { each: 0.07, yoyo: true, repeat: 1 } })
-          .from('.win', { y: 24, opacity: 0, duration: 0.4, ease: 'back.out(1.6)' }, 0.25);
+        gsap.to('.cat', { y: '-38%', rotation: -8, duration: 0.2, ease: 'power2.out', stagger: { each: 0.07, yoyo: true, repeat: 1 } });
       });
     },
     { scope, dependencies: [solved] },
   );
 
+  const setCell = (cell: number, state: CellState) => {
+    if (state === CAT) origin.current = cell;
+    play({ type: 'set', cells: [cell], state });
+  };
+
   const onTap = (cell: number) => {
     const state = cells[cell];
-    play({ type: 'set', cells: [cell], state: state === CAT ? EMPTY : state === CROSS || auto.has(cell) ? CAT : CROSS });
+    setCell(cell, state === CAT ? EMPTY : state === CROSS || auto.has(cell) ? CAT : CROSS);
+  };
+
+  const toggleHint = () => {
+    const next = hint ? null : getHint(puzzle, cells, autoCross);
+    setHint(next);
+    if (next) setHints((count) => count + 1);
   };
 
   const applyHint = () => {
     if (!hint) return;
     hintButton.current?.focus({ preventScroll: true });
     if (hint.type !== 'step') play({ type: 'set', cells: hint.cells, state: EMPTY });
-    else if (hint.step.place !== undefined) play({ type: 'set', cells: [hint.step.place], state: CAT });
+    else if (hint.step.place !== undefined) setCell(hint.step.place, CAT);
     else play({ type: 'set', cells: hint.step.remove, state: CROSS });
   };
 
@@ -146,6 +204,9 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
           <p className="text-sm leading-tight tabular-nums">
             {placed} van {n} katten{clock && <> · {formatTime(seconds)}</>}
           </p>
+          <div className="pips" aria-hidden="true">
+            {Array.from({ length: n }, (_, i) => <span key={i} data-on={i < placed || undefined} />)}
+          </div>
         </div>
         <button type="button" className="icon-btn" aria-label="Zo werkt het" onClick={() => onDialog('rules')}><Icon name="rules" /></button>
         <button type="button" className="icon-btn" aria-label="Instellingen" onClick={() => onDialog('settings')}><Icon name="settings" /></button>
@@ -153,6 +214,7 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
 
       <main className="contents">
         <div className="game-board">
+          <div ref={effects} className="effects" aria-hidden="true" />
           <Board
             grid={puzzle}
             cells={cells}
@@ -162,32 +224,21 @@ export function Game({ puzzle, onDialog }: { puzzle: Puzzle; onDialog: (name: Di
             targets={marks.targets}
             solved={solved}
             onTap={onTap}
-            onSet={(cell, state) => play({ type: 'set', cells: [cell], state })}
+            onSet={setCell}
+            origin={origin}
             onPaint={(list, state, first) => play({ type: 'set', cells: list, state, keep: !first })}
           />
         </div>
 
         <div className="game-panel">
           {solved ? (
-            <section className="win card text-center">
-              <h2 id="win-title" className="font-display text-[clamp(1.4rem,7vw,1.9rem)] leading-tight font-extrabold wrap-anywhere">{WIN_TITLES[level % WIN_TITLES.length]}</h2>
-              <p id="win-time" className="mt-1 mb-4">Opgelost in {formatTime(seconds)}.</p>
-              <a
-                ref={nextLink}
-                aria-describedby="win-title win-time"
-                href={hrefFor(tier, level + 1)}
-                className="btn btn-main w-full"
-                onClick={(event) => { event.preventDefault(); replaceRoute(hrefFor(tier, level + 1)); }}
-              >
-                Volgend level
-              </a>
-            </section>
+            <WinCard key={outcome ? 'beloond' : 'los'} tier={tier} level={level} time={formatTime(seconds)} outcome={outcome} />
           ) : (
             <>
               <div className="tools grid grid-cols-3 gap-2">
                 <button type="button" className="btn btn-quiet" disabled={!past.length} onClick={() => play({ type: 'undo' })}><Icon name="undo" />Terug</button>
                 <button type="button" className="btn btn-quiet" disabled={cells.every((state) => state === EMPTY)} onClick={() => play({ type: 'reset' })}><Icon name="reset" />Wissen</button>
-                <button ref={hintButton} type="button" className="btn btn-quiet" aria-pressed={!!hint} onClick={() => setHint(hint ? null : getHint(puzzle, cells, autoCross))}><Icon name="hint" />Hint</button>
+                <button ref={hintButton} type="button" className="btn btn-quiet" aria-pressed={!!hint} onClick={toggleHint}><Icon name="hint" />Hint</button>
               </div>
               <div aria-live="polite" className="mt-3">
                 {hint && (

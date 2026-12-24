@@ -1,5 +1,6 @@
 import { CONTROLS, RULES } from '../content.ts';
 import { isApple } from '../lib/pwa.ts';
+import { canVibrate } from '../lib/sound.ts';
 import { update, useStore, type Settings } from '../lib/store.ts';
 import { Dialog } from './Dialog.tsx';
 
@@ -16,14 +17,17 @@ function Rules({ onClose }: { onClose: () => void }) {
         {CONTROLS.map((line) => <li key={line} className="paw-item">{line}</li>)}
       </ul>
       <p className="mt-5">Elk level heeft precies één oplossing. Gokken hoeft nooit.</p>
+      <p className="mt-3">Met elk level verdien je brokjes. Is de bak vol, dan komt er een kat langs voor je album.</p>
     </Dialog>
   );
 }
 
 const OPTIONS: { key: keyof Settings; label: string; help: string }[] = [
+  { key: 'sound', label: 'Geluid', help: 'Miauwtjes en deuntjes. Je eigen muziek speelt gewoon door.' },
   { key: 'autoCross', label: 'Automatische kruisjes', help: 'Zet je een kat neer, dan worden de vakjes die daardoor afvallen vanzelf gemarkeerd.' },
   { key: 'patterns', label: 'Patronen in de kleuren', help: 'Handig als je kleuren lastig uit elkaar houdt.' },
   { key: 'clock', label: 'Klok tonen', help: 'Laat zien hoelang je bezig bent.' },
+  ...(canVibrate ? [{ key: 'vibrate' as const, label: 'Trillen', help: 'Een tikje bij elke kat.' }] : []),
 ];
 
 function SettingsDialog({ onClose }: { onClose: () => void }) {

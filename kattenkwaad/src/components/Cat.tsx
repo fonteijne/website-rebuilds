@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from 'react';
+import type { Extra } from '../cats.ts';
 
 export type Mood = 'smug' | 'happy' | 'angry';
 
@@ -43,12 +44,24 @@ const COATS: Coat[] = [
   { fur: '#a9714a', ear: '#e9b99b', eye: '#f3d06a', marks: stripes('#74452a') },
 ];
 
+const red = '#d9583f';
+const EXTRAS: Record<Extra, ReactNode> = {
+  bow: <path d="M50 91l-20-9v18zM50 91l20-9v18z" fill={red} />,
+  scarf: <><path d="M24 84q26 14 52 0v11q-26 12-52 0z" fill="#8fb9dc" /><path d="M64 94l4 16h12l-5-20z" fill="#8fb9dc" /></>,
+  bell: <><path d="M26 86q24 12 48 0" fill="none" strokeWidth="8" /><circle cx="50" cy="95" r="7" fill="#f5cd62" /></>,
+  flower: <><g fill="#f6bcc4"><circle cx="76" cy="14" r="6" /><circle cx="86" cy="21" r="6" /><circle cx="82" cy="32" r="6" /><circle cx="70" cy="32" r="6" /><circle cx="66" cy="21" r="6" /></g><circle cx="76" cy="24" r="5" fill="#f5cd62" /></>,
+  glasses: <><g fill="#fffaf0" fillOpacity="0.35"><circle cx="34" cy="54" r="14" /><circle cx="66" cy="54" r="14" /></g><path d="M48 52q2-2 4 0" fill="none" /></>,
+  patch: <><path d="M19 36L82 58" fill="none" strokeWidth="5" /><ellipse cx="66" cy="54" rx="13" ry="13" fill={INK} /></>,
+  hat: <><path d="M32 18V-14h36v32z" fill="#51433f" /><path d="M32 10h36v8H32z" fill={red} /><path d="M20 20h60" fill="none" strokeWidth="8" /></>,
+  crown: <path d="M28 20L24-8l15 12L50-14l11 18L76-8l-4 28z" fill="#f5cd62" />,
+};
+
 /** Alleen de kop, in een vak van 100 x 100. */
-export const Cat = memo(function Cat({ coat, mood = 'smug', className }: { coat: number; mood?: Mood; className?: string }) {
+export const Cat = memo(function Cat({ coat, mood = 'smug', extra, className }: { coat: number; mood?: Mood; extra?: Extra; className?: string }) {
   const { fur, ear, eye, marks, line = INK } = COATS[coat % COATS.length];
   const clip = `kop-${coat % COATS.length}`;
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true" focusable="false">
+    <svg viewBox={extra ? '-8 -18 116 130' : '0 0 100 100'} className={className} aria-hidden="true" focusable="false">
       <clipPath id={clip}><path d={HEAD} /></clipPath>
       <g strokeLinecap="round" strokeLinejoin="round">
         <path d={HEAD} fill={fur} />
@@ -78,6 +91,7 @@ export const Cat = memo(function Cat({ coat, mood = 'smug', className }: { coat:
         ) : (
           <path d="M40 74q5 7 10-1 5 8 10 1" fill="none" stroke={line} strokeWidth="4" />
         )}
+        {extra && <g stroke={INK} strokeWidth="4">{EXTRAS[extra]}</g>}
       </g>
     </svg>
   );

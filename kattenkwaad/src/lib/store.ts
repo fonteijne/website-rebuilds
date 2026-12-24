@@ -1,16 +1,21 @@
 import { useSyncExternalStore } from 'react';
+import { BOWL, newRewards, type Rewards } from '../game/rewards.ts';
 import type { Puzzle, TierId } from '../game/types.ts';
 
 export interface Settings {
   autoCross: boolean;
   patterns: boolean;
   clock: boolean;
+  sound: boolean;
+  vibrate: boolean;
 }
 
 export interface SavedGame {
   puzzle: Puzzle;
   cells: number[];
   seconds: number;
+  /** Aantal gevraagde hints; ontbreekt in oude opslag. */
+  hints?: number;
 }
 
 export interface Store {
@@ -19,15 +24,17 @@ export interface Store {
   levels: Record<TierId, number>;
   /** Het lopende spel per moeilijkheid; altijd dat van het level in `levels`. */
   games: Partial<Record<TierId, SavedGame>>;
+  rewards: Rewards;
   seenRules: boolean;
 }
 
 const KEY = 'kattenkwaad:v1';
 
 const defaults: Store = {
-  settings: { autoCross: true, patterns: false, clock: false },
+  settings: { autoCross: true, patterns: false, clock: false, sound: true, vibrate: true },
   levels: { makkelijk: 1, gemiddeld: 1, lastig: 1, duivels: 1 },
   games: {},
+  rewards: newRewards,
   seenRules: false,
 };
 
@@ -38,6 +45,22 @@ const validGame = (game: SavedGame | undefined) =>
   Array.isArray(game.puzzle.solution) &&
   game.cells.length === game.puzzle.n ** 2 &&
   game.puzzle.regions.length === game.cells.length;
+
+const validCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
+
+function readRewards(saved: Partial<Rewards> | undefined, levels: Store['levels']): Rewards {
+  if (!saved) {
+    // Speelde je al voordat er brokjes waren? Dan telt dat mee.
+    const solved = Object.values(levels).reduce((sum, level) => sum + level - 1, 0);
+    return { ...newRewards, bowl: Math.min(newRewards.bowl + solved, BOWL - 1) };
+  }
+  return {
+    bowl: validCount(saved.bowl) ? Math.min(saved.bowl, BOWL - 1) : newRewards.bowl,
+    cats: Object.fromEntries(Object.entries(saved.cats ?? {}).filter(([, visits]) => validCount(visits))),
+    best: Object.fromEntries(Object.entries(saved.best ?? {}).filter(([, seconds]) => validCount(seconds))),
+    days: Array.isArray(saved.days) ? saved.days.filter((day) => typeof day === 'string') : [],
+  };
+}
 
 function read(): Store {
   try {
@@ -56,6 +79,7 @@ function read(): Store {
       settings: { ...defaults.settings, ...saved.settings },
       levels,
       games,
+      rewards: readRewards(saved.rewards, levels),
       seenRules: saved.seenRules === true,
     };
   } catch {

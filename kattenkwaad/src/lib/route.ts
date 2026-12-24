@@ -2,11 +2,14 @@ import { useSyncExternalStore } from 'react';
 import { TIERS } from '../content.ts';
 import type { TierId } from '../game/types.ts';
 
-export type Route = { tier: TierId; level: number } | null;
+export type Route = { tier: TierId; level: number } | 'album' | null;
+
+export const ALBUM = '#/katten';
 
 export const hrefFor = (tier: TierId, level: number) => `#/${tier}/${level}`;
 
 function parse(hash: string): Route {
+  if (hash === ALBUM) return 'album';
   const [, tier, level] = /^#\/([a-z]+)\/([1-9]\d{0,8})$/.exec(hash) ?? [];
   return TIERS.some(({ id }) => id === tier) ? { tier: tier as TierId, level: Number(level) } : null;
 }

@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CATS } from '../src/cats.ts';
 import { blockedByCats, conflicts, isSolved } from '../src/game/board.ts';
 import { generate, isConnected, seededRandom } from '../src/game/generator.ts';
 import { getHint } from '../src/game/hint.ts';
+import { award, BOWL, newRewards, pickVisitor, weekOf, type Rewards } from '../src/game/rewards.ts';
 import { analyse, findSolutions } from '../src/game/solver.ts';
 import { CAT, CROSS, EMPTY, type Puzzle, type TierId } from '../src/game/types.ts';
 
@@ -113,6 +115,46 @@ test('conflicten: rij, kolom, gebied en schuin rakend, maar niet verderop schuin
   const cells = new Array<number>(16).fill(EMPTY);
   cells[0] = CAT;
   assert.deepEqual([...blockedByCats(cells, grid)].sort((a, b) => a - b), [1, 2, 3, 4, 5, 8, 12]);
+});
+
+const win = { tier: 'makkelijk', seconds: 60, hints: 0, today: new Date(2026, 11, 24) } as const;
+
+test('beloning: brokjes tellen op, de bak loopt over en levert één kat op', () => {
+  const calm = () => 0.99;
+  const first = award(newRewards, win, CATS, calm);
+  assert.equal(first.outcome.bowlAfter, 4);
+  assert.equal(first.outcome.cat, null);
+  const second = award(first.rewards, { ...win, seconds: 50 }, CATS, calm);
+  assert.equal(second.outcome.bowlAfter, 0);
+  assert.ok(second.outcome.cat);
+  assert.equal(second.rewards.cats[second.outcome.cat], 1);
+  assert.deepEqual([first.outcome.record, second.outcome.record], [false, true]);
+  const withHint = award(newRewards, { ...win, hints: 2 }, CATS, calm);
+  assert.equal(withHint.outcome.bowlAfter, 3);
+  const lucky = award({ ...newRewards, bowl: 5 }, { ...win, tier: 'duivels' }, CATS, () => 0);
+  assert.ok(lucky.outcome.cat && lucky.rewards.bowl < BOWL);
+});
+
+test('album: geen dubbele kat zolang er nog onbekende zijn, daarna komen bekenden terug', () => {
+  const random = seededRandom('album');
+  const known: Rewards['cats'] = {};
+  for (let i = 0; i < CATS.length; i++) known[pickVisitor(known, CATS, random)] = 1;
+  assert.equal(Object.keys(known).length, CATS.length);
+  assert.equal(new Set(CATS.map(({ id }) => id)).size, CATS.length);
+  assert.ok(known[pickVisitor(known, CATS, random)]);
+});
+
+test('speeldagen: extraatje op de derde dag van de week, week begint op maandag', () => {
+  assert.deepEqual([weekOf(win.today)[0], weekOf(win.today)[6]], ['2026-12-21', '2026-12-27']);
+  assert.equal(weekOf(new Date(2026, 11, 27))[0], '2026-12-21');
+  let rewards: Rewards = { ...newRewards, days: ['2026-12-20'] };
+  const reasons = [21, 21, 23, 24, 25].map((day) => {
+    const result = award(rewards, { ...win, today: new Date(2026, 11, day) }, CATS, () => 0.99);
+    rewards = result.rewards;
+    return result.outcome.treats.some(({ reason }) => reason === 'week');
+  });
+  assert.deepEqual(reasons, [false, false, false, true, false]);
+  assert.deepEqual(rewards.days, ['2026-12-21', '2026-12-23', '2026-12-24', '2026-12-25']);
 });
 
 const SNAPSHOT = {

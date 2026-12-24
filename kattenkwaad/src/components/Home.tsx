@@ -1,10 +1,13 @@
 import { useEffect } from 'react';
 import { TIERS } from '../content.ts';
+import { CATS } from '../cats.ts';
+import { BOWL, dayKey, WEEK_GOAL, weekOf } from '../game/rewards.ts';
 import { EMPTY } from '../game/types.ts';
 import { loadPuzzle } from '../game/puzzles.ts';
 import { askInstall, usePwa } from '../lib/pwa.ts';
-import { hrefFor, leaveHome } from '../lib/route.ts';
+import { ALBUM, hrefFor, leaveHome } from '../lib/route.ts';
 import { useStore } from '../lib/store.ts';
+import { Bowl } from './Bowl.tsx';
 import { Cat, type Mood } from './Cat.tsx';
 import type { DialogName } from './dialogs.tsx';
 import { Icon } from './icons.tsx';
@@ -16,6 +19,33 @@ const FACES: { coat: number; mood: Mood }[] = [
   { coat: 7, mood: 'smug' },
   { coat: 1, mood: 'angry' },
 ];
+
+const DAYS = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+
+/** Voortgang naar de volgende kat en de speeldagen van deze week. Gemiste dagen kosten niets. */
+function RewardCard() {
+  const { bowl, cats, days } = useStore((store) => store.rewards);
+  const today = dayKey(new Date());
+  const week = weekOf(new Date());
+  const played = week.filter((day) => days.includes(day)).length;
+  const left = BOWL - bowl;
+  return (
+    <a href={ALBUM} className="card reward" onClick={leaveHome}>
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="font-display text-lg leading-tight font-bold">Kattenalbum</span>
+        <span className="text-sm">{CATS.filter(({ id }) => cats[id]).length} van {CATS.length}</span>
+      </span>
+      <Bowl filled={bowl} />
+      <span className="block text-sm">Nog {left} {left === 1 ? 'brokje' : 'brokjes'} en er komt een kat langs.</span>
+      <span className="week" role="img" aria-label={`Deze week op ${played} ${played === 1 ? 'dag' : 'dagen'} gespeeld`}>
+        {week.map((day, i) => (
+          <span key={day} data-played={days.includes(day) || undefined} data-today={day === today || undefined}>{DAYS[i]}</span>
+        ))}
+      </span>
+      {played < WEEK_GOAL && <span className="block text-sm">Speel op {WEEK_GOAL} dagen deze week voor 2 extra brokjes.</span>}
+    </a>
+  );
+}
 
 export function Home({ onDialog }: { onDialog: (name: DialogName) => void }) {
   const levels = useStore((store) => store.levels);
@@ -61,6 +91,7 @@ export function Home({ onDialog }: { onDialog: (name: DialogName) => void }) {
             })}
           </ul>
         </nav>
+        <RewardCard />
         {!installed && (
           <button
             type="button"

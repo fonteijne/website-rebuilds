@@ -11,7 +11,7 @@ Vite 8, React 19, TypeScript, Tailwind CSS v4 en GSAP. Geen Lenis of ScrollTrigg
 ```bash
 npm install
 npm run dev       # ontwikkelen (zonder service worker)
-npm test          # puzzelmotor: geldigheid, uniciteit, hints (Node 22.18+)
+npm test          # puzzelmotor (geldigheid, uniciteit, hints) en beloningen (Node 22.18+)
 npm run build     # typecheck, build en dist/sw.js
 npm run preview   # productiebuild bekijken, met service worker
 npm run icons     # PNG-iconen opnieuw maken uit public/icon.svg (vereist Playwright)
@@ -27,8 +27,10 @@ npm run icons     # PNG-iconen opnieuw maken uit public/icon.svg (vereist Playwr
 | `src/game/generator.ts` | Levels maken uit een vaste seed |
 | `src/game/hint.ts` | Hint op basis van het huidige bord |
 | `src/game/puzzles.ts` | Laadt levels via een web worker en zet het volgende klaar |
+| `src/game/rewards.ts` | Beloningen: brokjes, voerbak, bezoekende kat, speeldagen, records |
+| `src/cats.ts` | De 24 katten van het album (id's niet hernoemen: die staan in de opslag van spelers) |
 | `src/components/` | Schermen, bord en katten (SVG in code) |
-| `src/lib/` | Opslag, routes, GSAP en PWA |
+| `src/lib/` | Opslag, routes, GSAP, geluid, effecten en PWA |
 | `src/sw.js` | Sjabloon voor de service worker; `vite.config.ts` vult de bestandenlijst in |
 
 ## Hoe levels werken
@@ -37,6 +39,16 @@ npm run icons     # PNG-iconen opnieuw maken uit public/icon.svg (vereist Playwr
 - Elk level heeft precies één oplossing en is zonder gokken op te lossen. De solver kent vier niveaus: enige plek, gebied vast in een lijn, twee gebieden in twee lijnen, en drie of meer. De zwaarste benodigde denkstap bepaalt mede de moeilijkheid.
 - **Wijzig je de generator of solver, dan veranderen alle levels.** De test "levels blijven gelijk" slaat dan alarm. Lopende spellen bewaren hun eigen bord en blijven werken.
 - Alleen je eigen lopende level wordt bewaard. Een gedeeld of ouder level kun je spelen zonder dat je voortgang verandert.
+
+## Beloningen
+
+- **Elke zet** geeft direct antwoord: een toon die per kat hoger wordt, een golf van kruisjes en een kleine uitbarsting. Een kat die botst klinkt anders; een kat die alleen op de verkeerde plek staat niet, want dat zou de oplossing verklappen.
+- **Elk level** levert brokjes op: 1 tot 3 naar moeilijkheid, 1 extra zonder hint, en in 1 op de 5 levels 2 als verrassing.
+- **Zes brokjes** is een volle bak: dan komt er een kat langs voor het album. Zolang het album niet vol is, is dat altijd een nieuwe.
+- **Drie speeldagen in een week** geven 2 extra brokjes. Gemiste dagen kosten niets.
+- Bewust niet ingebouwd: levens, wachttijden, reeksen die je kunt verliezen, meldingen, aankopen en bijna-gewonnen-trucs.
+- Alleen je eigen lopende level levert brokjes op, en maar één keer.
+- Geluid is gesynthetiseerd (geen bestanden) en uit te zetten. Trillen kan alleen waar de browser het ondersteunt, dus niet op iPhone.
 
 ## Opslag
 
