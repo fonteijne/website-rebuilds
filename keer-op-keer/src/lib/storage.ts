@@ -22,5 +22,19 @@ export function useStored<T>(
       // privémodus of vol: de app werkt door zonder opslag
     }
   }, [key, value]);
+  // Tweede tab of venster: neem de nieuwste stand over in plaats van hem te overschrijven.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== key || !e.newValue) return;
+      try {
+        const next: unknown = JSON.parse(e.newValue);
+        if (isValid(next)) setValue(next);
+      } catch {
+        // onleesbaar: huidige stand houden
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [key, isValid]);
   return [value, setValue];
 }

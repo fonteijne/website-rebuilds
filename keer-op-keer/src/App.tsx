@@ -85,6 +85,7 @@ export function App() {
   const [shake, setShake] = useState<{ cell: number; key: number } | null>(null);
   const portrait = useSyncExternalStore(subscribePortrait, () => portraitQuery.matches);
   const toastTimer = useRef(0);
+  const lastPass = useRef(-Infinity);
   useWakeLock(settings.wakeLock);
 
   const sfx = (name: Sound) => settings.sound && playSound(name);
@@ -114,8 +115,18 @@ export function App() {
     const step = confirmTurn(game);
     const text = announce(game, step.game);
     if (!apply(step, text ? 'win' : 'confirm')) return;
+    // De knop wordt nu uitgeschakeld; geef de focus terug aan het bord.
+    document.querySelector<HTMLElement>('.cell[tabindex="0"]')?.focus({ preventScroll: true });
     if (text) say(text);
     if (isFinished(step.game)) setDialog('end');
+  };
+
+  const onPass = () => {
+    const now = performance.now();
+    if (now - lastPass.current < 500) return; // dubbeltik telt als één beurt
+    if (!apply(passTurn(game), 'confirm')) return;
+    lastPass.current = now;
+    say('Gepast');
   };
 
   const claim = (key: 'colTaken' | 'colorTaken', i: number) => {
@@ -134,7 +145,10 @@ export function App() {
   const set = (key: keyof Settings) => () => setSettings((s) => ({ ...s, [key]: !s[key] }));
 
   return (
-    <main className="stage">
+    <main
+      className="stage"
+      onPointerDown={() => toast.text && setToast((t) => ({ ...t, text: '' }))}
+    >
       <h1 className="sr-only">Keer op Keer scoreblad</h1>
       <div className="sheet">
         <Board
@@ -204,7 +218,7 @@ export function App() {
             type="button"
             className="tile"
             disabled={!canUndo}
-            aria-label={`${game.history.length} beurten gespeeld. Stap ongedaan maken`}
+            aria-label={`Beurten gespeeld: ${game.history.length}. Stap ongedaan maken`}
             onClick={() => {
               setGame(undo(game));
               sfx('undo');
@@ -261,7 +275,7 @@ export function App() {
             className="tile pass"
             aria-label="Pas deze beurt"
             disabled={picked > 0 || isFinished(game)}
-            onClick={() => apply(passTurn(game), 'confirm') && say('Gepast')}
+            onClick={onPass}
           >
             Pas
           </button>
@@ -277,10 +291,10 @@ export function App() {
           <CheckIcon />
           <span>{picked}</span>
         </button>
-      </div>
 
-      <div className="toast" role="status">
-        {toast.text && <span key={toast.key}>{toast.text}</span>}
+        <div className="toast" role="status">
+          {toast.text && <span key={toast.key}>{toast.text}</span>}
+        </div>
       </div>
 
       {dialog === 'settings' && (
@@ -343,11 +357,11 @@ export function App() {
           )}
           <p>De andere spelers mogen deze worp nog afmaken. Bij gelijke stand wint wie de meeste jokers over heeft.</p>
           <div className="actions">
-            <button type="button" onClick={restart}>
-              Nieuw spel
-            </button>
             <button type="button" className="primary" onClick={() => setDialog(null)}>
               Bekijk scoreblad
+            </button>
+            <button type="button" onClick={() => setDialog('new')}>
+              Nieuw spel
             </button>
           </div>
         </Modal>

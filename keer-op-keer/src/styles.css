@@ -65,7 +65,7 @@ button:disabled {
   --pb: calc(env(safe-area-inset-bottom) + 8px);
   --pl: calc(env(safe-area-inset-left) + 8px);
   --u: max(
-    24px,
+    20px,
     min(
       (100vw - var(--pl) - var(--pr)) / var(--w),
       (100dvh - var(--pt) - var(--pb)) / var(--h)
@@ -279,6 +279,7 @@ h2 {
   background: none;
   font: inherit;
   color: inherit;
+  font-size: max(16px, 1em); /* kleiner laat iOS inzoomen */
   text-align: right;
   outline: none;
 }
@@ -301,6 +302,7 @@ h2 {
   place-items: center;
   color: #000;
 }
+.joker:focus-visible { outline-color: #0b63c4; outline-offset: -3px; }
 .joker::before {
   content: '';
   grid-area: 1 / 1;
@@ -394,6 +396,9 @@ button:active:not(:disabled) .face,
   .bonus-logo { font-size: calc(0.5 * var(--u)); }
 
   .tools { --x: 0; --yy: 20.15; grid-template-columns: repeat(3, var(--u)) auto; }
+  /* Voortgang ligt in de opening van deze rij. */
+  .tools { pointer-events: none; }
+  .tools button { pointer-events: auto; }
   .tools .pass { margin-left: calc(2.14 * var(--u)); width: calc(1.5 * var(--u)); }
   .progress { --x: 3.1; --yy: 20.15; }
   .progress h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -402,29 +407,30 @@ button:active:not(:disabled) .face,
   .confirm:disabled { opacity: 0.25; transform: none; }
 }
 
-/* Melding */
+/* Melding: liggend over de letterrij, staand over de kleurbonus; nooit over speelbare vakjes. */
 .toast {
-  position: fixed;
+  position: absolute;
   z-index: 10;
-  inset: calc(env(safe-area-inset-top) + 10px) 12px auto;
+  left: 0;
+  top: calc(-0.03 * var(--u));
+  width: calc(14.94 * var(--u));
+  height: var(--u);
   display: grid;
-  justify-items: center;
+  place-items: center;
   pointer-events: none;
 }
-/* Liggend: boven het bord blijven, zodat de bevestigknop vrij is. */
-@media (min-aspect-ratio: 1/1) {
-  .toast { right: 32%; }
-}
 .toast span {
-  max-width: 34rem;
-  padding: 0.6em 1em;
-  border-radius: 0.6em;
+  padding: 0.35em 0.9em;
+  border-radius: 0.5em;
   background: #fff;
   color: #000;
-  box-shadow: 0 0 0 3px #000, 0 8px 24px rgb(0 0 0 / 0.6);
-  font-size: 1.1rem;
+  box-shadow: 0 0 0 3px #000;
+  font-size: max(14px, calc(0.5 * var(--u)));
   text-align: center;
   animation: drop 0.2s ease-out;
+}
+@media (max-aspect-ratio: 1/1) {
+  .toast { top: calc(15.1 * var(--u)); width: 100%; height: calc(1.7 * var(--u)); }
 }
 @keyframes drop {
   from { transform: translateY(-60%); opacity: 0; }
